@@ -352,6 +352,11 @@
               </div>
             </div>
 
+            <div id="pick-bar" class="input-row hidden" style="margin-bottom:10px;justify-content:flex-end;">
+              <button type="button" id="pick-delete-btn" class="btn btn-danger btn-sm hidden">Удалить (0)</button>
+              <button type="button" id="pick-toggle-btn" class="btn btn-secondary btn-sm">Выбрать</button>
+            </div>
+
             <div id="trips-list-container"></div>
             <button type="button" id="load-more-btn" class="btn btn-secondary hidden" style="width:100%;">Показать ещё</button>
           </div>
@@ -945,6 +950,7 @@
 
     function renderTripsOrCatches() {
       updateBanner();
+      updatePickBar();
       var totalW = state.catches.reduce(function (s, c) { return s + (c.weight || 0); }, 0);
       $('trips-subtitle').textContent = state.trips.length
         ? state.trips.length + ' ' + plural(state.trips.length, ['рыбалка', 'рыбалки', 'рыбалок']) + ' · ' + state.catches.length + ' ' + plural(state.catches.length, ['рыба', 'рыбы', 'рыб']) + ' · ' + kg(totalW)
@@ -981,7 +987,7 @@
           var top = getTopLureForCatches(tc), live = t.status === 'active';
           if (!tc.length && !live) card.className += ' empty-trip';
           if (t.id === state.selectedTripId) card.className += ' selected-card';
-          card.onclick = function () { openTripDetail(t.id); };
+          card.onclick = function () { if (pick.on) { pickTrip(t.id, card); return; } openTripDetail(t.id); };
           card.innerHTML = '<div class="trip-row">' +
             '<div class="trip-icon ' + (live ? 'live' : (tc.length ? 'ok' : '')) + '">' + (live ? '🎣' : (tc.length ? '🐟' : '💤')) + '</div>' +
             '<div class="trip-main"><div style="display:flex;align-items:center;">' + (live ? '<span class="dot-live"></span>' : '') +
@@ -1001,6 +1007,7 @@
             '<div class="small mt-4 ellipsis">' + esc([c.lureType, c.model, c.color].filter(Boolean).join(' · ') || 'Приманка не указана') + '</div></div>' +
             thumbHtml(c.photos && c.photos[0] ? (c.photos[0].thumb || c.photos[0].full) : '') + '<span class="chev">›</span></div>';
         }
+        if (isTrips && pick.on) paintPick(card, item.id);
         container.appendChild(card);
       });
       more.textContent = 'Показать ещё (' + (list.length - state.visibleCount) + ')';
@@ -1430,6 +1437,28 @@
       setTimeout(function () { for (var i = 0; i < bars.length; i++) bars[i].style.width = bars[i].getAttribute('data-w') + '%'; }, 30);
     }
 
+    /* ===== Выбор и удаление нескольких рыбалок ===== */
+    var pick = { on: false, ids: {} };
+    function updatePickBar() {
+      var show = state.listMode === 'trips' && state.trips.length > 0;
+      if (!show && pick.on) { pick.on = false; pick.ids = {}; }
+      $('pick-bar').classList.toggle('hidden', !show);
+      $('pick-toggle-btn').textContent = pick.on ? 'Отмена' : 'Выбрать';
+      $('pick-delete-btn').classList.toggle('hidden', !pick.on);
+      $('pick-delete-btn').textContent = 'Удалить (' + Object.keys(pick.ids).length + ')';
+    }
+    function paintPick(card, id) {
+      var on = !!pick.ids[id], mark = card.querySelector('.chev');
+      card.classList.toggle('selected-card', on);
+      if (mark) { mark.textContent = on ? '✓' : '○'; mark.style.color = 'var(--accent)'; mark.style.fontSize = '24px'; }
+    }
+    function pickTrip(id, card) {
+      if (pick.ids[id]) delete pick.ids[id]; else pick.ids[id] = true;
+      haptic(6);
+      paintPick(card, id);
+      updatePickBar();
+    }
+
     /* ===== 14. Action sheet и настройки ===== */
     function showActionSheet(title, label, cb, notDanger) {
       $('as-title').textContent = title;
@@ -1529,6 +1558,32 @@
         renderTripsOrCatches();
       };
       $('load-more-btn').onclick = function () { state.visibleCount += PAGE_SIZE; renderTripsOrCatches(); };
+
+      $('pick-toggle-btn').onclick = function () {
+        pick.on = !pick.on; pick.ids = {};
+        renderTripsOrCatches();
+      };
+      $('pick-delete-btn').onclick = function () {
+        var ids = Object.keys(pick.ids);
+        if (!ids.length) { toast('Выберите рыбалки'); return; }
+        var fish = state.catches.filter(function (c) { return pick.ids[c.tripId]; }).map(function (c) { return c.id; });
+        var title = 'Удалить ' + ids.length + ' ' + plural(ids.length, ['рыбалку', 'рыбалки', 'рыбалок']) +
+          (fish.length ? ' вместе с уловом (' + fish.length + ' ' + plural(fish.length, ['рыба', 'рыбы', 'рыб']) + ')' : '') + '? Это нельзя отменить.';
+        showActionSheet(title, 'Удалить выбранные', function () {
+          (fish.length ? dbDelete('catches', fish) : Promise.resolve())
+            .then(function () { return dbDelete('trips', ids); })
+            .then(reloadAllData)
+            .then(function () {
+              if (pick.ids[state.selectedTripId]) {
+                state.selectedTripId = null;
+                $('trip-detail-pane').classList.remove('open');
+              }
+              pick.on = false; pick.ids = {};
+              refreshAll();
+              toast(ids.length > 1 ? 'Рыбалки удалены' : 'Рыбалка удалена');
+            }).catch(onDbError);
+        });
+      };
 
       /* Закрытие модалок: тап по фону, Esc */
       ['trip-modal', 'catch-modal', 'action-sheet-modal'].forEach(function (id) {
