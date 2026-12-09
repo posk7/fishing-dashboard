@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '2026-12-09.1';
+var VERSION = '2026-12-09.2';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = []; /* Этап карты: './assets/vendor/leaflet/leaflet.js', ... */
