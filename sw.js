@@ -1,0 +1,54 @@
+'use strict';
+/* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
+var VERSION = '2026-12-29.2';
+var CORE_CACHE = 'fd-core-' + VERSION;
+var CORE = ['./', './index.html'];
+var VENDOR = [];
+/* Карта: библиотека Leaflet (CDN) и просмотренные тайлы — в отдельных кэшах, чтобы карта открывалась без сети */
+var MAP_CACHE = 'fd-map-v1', TILE_CACHE = 'fd-tiles-v1', TILE_MAX = 3000;
+var MAP_LIB = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net)\/.*leaflet/;
+var TILES = /^https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com)\//;
+function trimTiles(c) { c.keys().then(function (k) { if (k.length > TILE_MAX) Promise.all(k.slice(0, k.length - TILE_MAX).map(function (r) { return c['delete'](r); })); }); }
+
+self.addEventListener('install', function (e) {
+  var fresh = function (u) { return new Request(u, { cache: 'reload' }); }; /* мимо HTTP-кэша GitHub Pages */
+  e.waitUntil(caches.open(CORE_CACHE).then(function (c) {
+    return c.addAll(CORE.map(fresh)).then(function () {
+      return Promise.all(VENDOR.map(function (u) { return c.add(fresh(u))['catch'](function () {}); }));
+    });
+  }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return (k.indexOf('fd-core-') === 0 && k !== CORE_CACHE) || ((k.indexOf('fd-map-') === 0 || k.indexOf('fd-tiles-') === 0) && k !== MAP_CACHE && k !== TILE_CACHE); }).map(function (k) { return caches['delete'](k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+  if (MAP_LIB.test(req.url) || TILES.test(req.url)) {
+    var lib = MAP_LIB.test(req.url);
+    e.respondWith(caches.open(lib ? MAP_CACHE : TILE_CACHE).then(function (cache) {
+      return cache.match(req).then(function (hit) {
+        var net = fetch(req).then(function (res) {
+          if (res && (res.ok || res.type === 'opaque')) { cache.put(req, res.clone()); if (!lib) trimTiles(cache); }
+          return res;
+        });
+        if (hit) { if (!lib) net['catch'](function () {}); return hit; } /* тайлы: показываем из кэша, обновляем в фоне */
+        return net;
+      });
+    }));
+    return;
+  }
+  if (new URL(req.url).origin !== location.origin) return;
+  e.respondWith(caches.open(CORE_CACHE).then(function (cache) {
+    return cache.match(req, { ignoreSearch: true }).then(function (hit) {
+      if (hit) return hit; /* cache-first */
+      return fetch(req).then(function (res) {
+        if (res && res.ok && req.mode !== 'navigate') cache.put(req, res.clone());
+        return res;
+      })['catch'](function () { return req.mode === 'navigate' ? cache.match('./index.html') : Response.error(); });
+    });
+  }));
+});
