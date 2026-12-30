@@ -30,7 +30,7 @@
     :root {
       --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
       --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
-      --app-height: 100%; --toast-b: 136px;
+      --toast-b: 136px;
       --spring: cubic-bezier(.32, .72, 0, 1);
       --bounce: cubic-bezier(.34, 1.56, .64, 1);
       --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
@@ -112,7 +112,11 @@
        3. КАРКАС: статус-бар, навбар, вкладки, split view
        ===================================================================== */
     .status-strip { position: fixed; top: 0; left: 0; right: 0; height: var(--st); background: var(--status-bg); z-index: 500; pointer-events: none; }
-    .app-shell { display: flex; flex-direction: column; width: 100%; max-width: 1100px; margin: 0 auto; height: var(--app-height); position: relative; overflow: hidden; }
+    .app-shell { display: flex; flex-direction: column; width: 100%; max-width: 1100px; margin: 0 auto; height: 100%; height: 100dvh; position: relative; overflow: hidden; }
+  @media (display-mode: standalone) {
+    html, body { overscroll-behavior-y: none; }
+    .app-shell { height: 100%; }
+  }
     .nav-bar { flex-shrink: 0; position: relative; z-index: 20; background: var(--bg);
       padding: var(--st) calc(12px + var(--sr)) 0 calc(12px + var(--sl)); border-bottom: .5px solid transparent; transition: border-color .2s, background .2s; }
     .nav-bar.scrolled { background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: var(--sep); }
@@ -257,7 +261,7 @@
 
     /* Свайп-строки */
     .swipe { position: relative; overflow: hidden; border-radius: 20px; margin-bottom: 10px; box-shadow: var(--shadow); }
-    .swipe.anim { animation: popIn .35s var(--spring) both; }
+    
     .swipe.selected { box-shadow: 0 0 0 2px var(--accent-text); }
     .swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 100px; border: none; background: var(--danger); color: #0B1626;
       font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; cursor: pointer; }
@@ -406,6 +410,8 @@
     .modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100; display: none; align-items: flex-end; justify-content: center;
       background: rgba(0, 0, 0, 0); transition: background .3s; }
     .modal-backdrop.open { display: flex; }
+  .modal-backdrop.shown:focus-within { top: var(--form-top, 0px); height: var(--form-height, 100%); bottom: auto; }
+  .modal-backdrop.open:not(.shown), .live.open:not(.shown) { pointer-events: none; }
     .modal-backdrop.shown { background: var(--backdrop); }
     #action-sheet-modal { z-index: 150; }
     .sheet { width: 100%; max-width: 640px; max-height: calc(100% - var(--st) - 10px); background: var(--surface); border-radius: 22px 22px 0 0;
@@ -419,7 +425,7 @@
     .sheet-title { font-weight: 800; font-size: 17px; text-align: center; flex: 1; }
     .sheet-bar .nav-btn { min-width: 84px; justify-content: flex-start; }
     .sheet-bar .nav-btn.right { justify-content: flex-end; }
-    .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 28px; }
+    .sheet-body { flex: 1; min-height: 0; overscroll-behavior-y: contain; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 28px; }
     .sheet-footer { flex-shrink: 0; display: flex; padding: 10px 16px calc(10px + var(--sb)); background: var(--surface); border-top: .5px solid var(--sep); }
     .sheet-footer .btn { flex: 1; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
     .sheet-footer .btn + .btn { margin-left: 10px; }
@@ -1401,9 +1407,51 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     /* =====================================================================
        МОДУЛЬ 2. УТИЛИТЫ
        ===================================================================== */
-    function updateAppHeight() { document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px'); }
-    updateAppHeight();
-    window.addEventListener('resize', updateAppHeight);
+    /* В PWA прокручиваются вложенные панели. После клавиатуры WebKit
+       иногда оставляет прокрученным сам документ. Не трогаем зум и ввод. */
+    (function () {
+      var vv = window.visualViewport, root = document.documentElement;
+      var frame = 0, settle = 0;
+      function sync() {
+        frame = 0;
+        if (document.hidden) return;
+        var field = document.activeElement;
+        var editing = field && (field.matches('input, textarea, select') || field.isContentEditable);
+        var zoomed = vv && Math.abs(vv.scale - 1) > 0.01;
+        var fit = editing && !zoomed && vv && vv.height > 0 && field.closest('.modal-backdrop.shown');
+        if (fit) {
+          root.style.setProperty('--form-height', Math.round(vv.height) + 'px');
+          root.style.setProperty('--form-top', Math.max(0, Math.round(vv.offsetTop)) + 'px');
+        } else {
+          root.style.removeProperty('--form-height');
+          root.style.removeProperty('--form-top');
+        }
+        var standalone = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+        if (standalone && !editing && !zoomed && (window.scrollY > 0 || root.scrollTop > 0)) {
+          window.scrollTo(0, 0);
+        }
+      }
+      function queue() { if (!frame) frame = requestAnimationFrame(sync); }
+      function restore() {
+        queue();
+        clearTimeout(settle);
+        settle = setTimeout(queue, 400);
+      }
+      window.addEventListener('resize', restore);
+      window.addEventListener('pageshow', restore);
+      window.addEventListener('orientationchange', restore);
+      window.addEventListener('scroll', queue, { passive: true });
+      document.addEventListener('visibilitychange', restore);
+      document.addEventListener('focusin', queue);
+      document.addEventListener('focusout', restore);
+      if (vv) {
+        vv.addEventListener('resize', restore);
+        vv.addEventListener('scroll', queue);
+      }
+      restore();
+    })();
+    
+    
 
     function uid() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -2044,7 +2092,11 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     var modalStack = [];
     function openModal(id) {
       var m = $(id);
+      clearTimeout(m.hideTimer);
+      var opening = !m.classList.contains('shown');
       m.classList.add('open');
+      var body = m.querySelector('.sheet-body');
+      if (opening && body) body.scrollTop = 0;
       m.offsetHeight; /* reflow для запуска transition */
       m.classList.add('shown');
       modalStack = modalStack.filter(function (x) { return x !== id; });
@@ -2054,8 +2106,10 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var m = $(id);
       modalStack = modalStack.filter(function (x) { return x !== id; });
       if (!m.classList.contains('open')) return;
+      if (m.contains(document.activeElement)) document.activeElement.blur();
+      clearTimeout(m.hideTimer);
       m.classList.remove('shown');
-      setTimeout(function () { if (!m.classList.contains('shown')) m.classList.remove('open'); }, 420);
+      m.hideTimer = setTimeout(function () { if (!m.classList.contains('shown')) m.classList.remove('open'); }, 420);
     }
     function topModal() { return modalStack.length ? $(modalStack[modalStack.length - 1]) : null; }
     function isLiveOpen() { return $('live').classList.contains('shown'); }
@@ -2407,7 +2461,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       head.addEventListener('touchmove', function (e) {
         if (!drag) return;
         dy = Math.max(0, e.touches[0].clientY - sy);
-        if (dy > 4) { sheet.classList.add('dragging'); sheet.style.transform = 'translateY(' + dy + 'px)'; }
+        if (dy > 4 || sheet.classList.contains('dragging')) { sheet.classList.add('dragging'); sheet.style.transform = 'translateY(' + dy + 'px)'; }
       }, { passive: true });
       var end = function () {
         if (!drag) return;
@@ -2417,7 +2471,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         if (dy > 110) closeModal(modalId);
       };
       head.addEventListener('touchend', end);
-      head.addEventListener('touchcancel', end);
+      head.addEventListener('touchcancel', function () { dy = 0; end(); });
     }
 
     /* =====================================================================
@@ -2549,11 +2603,12 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       };
       if ($('fchip-clear')) $('fchip-clear').onclick = function () { resetFilters(true); };
     }
+    var searchT = null;
     function resetFilters(keepSearch) {
       var loc = keepSearch ? state.filters.location : '';
       state.filters = defaultFilters();
       state.filters.location = loc;
-      if (!keepSearch) $('f-location').value = '';
+      if (!keepSearch) { clearTimeout(searchT); $('f-location').value = ''; }
       state.visibleCount = PAGE_SIZE;
       renderList();
     }
@@ -2603,8 +2658,8 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
           frag.appendChild(h);
         }
         var wrap = document.createElement('div');
-        wrap.className = 'swipe' + (idx < 12 ? ' anim' : '');
-        wrap.style.animationDelay = (idx * 22) + 'ms';
+        wrap.className = 'swipe';
+        
         if (isTrips) {
           if (item.id === state.selectedTripId) wrap.className += ' selected';
           wrap.innerHTML = swipeDelHtml() + tripCardHtml(item);
@@ -2702,7 +2757,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     function openFilters() {
       state.fdraft = copy(state.filters);
       renderFilterBody();
-      $('filter-body').scrollTop = 0;
+
       openModal('filter-modal');
     }
     function fchipsHtml(key, options) {
@@ -3082,7 +3137,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       renderSpeciesTiles();
       renderThumbs('c-thumbs', state.catchFormPhotos);
       setDisc('c-more-wrap', 'c-more', !!(ex && ((ex.photos && ex.photos.length) || ex.note)));
-      $('catch-modal').querySelector('.sheet-body').scrollTop = 0;
+
       openModal('catch-modal');
     }
     function stepWeight(d) {
@@ -3257,7 +3312,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       $('p-name').classList.remove('invalid');
       $('p-note').value = ex ? (ex.note || '') : '';
       renderPlaceForm();
-      $('place-modal').querySelector('.sheet-body').scrollTop = 0;
+
       openModal('place-modal');
     }
     function renderPlaceForm() {
@@ -3325,7 +3380,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     function openPlacesList() {
       pl.pick = null;
       renderPlacesList();
-      $('places-body').scrollTop = 0;
+
       openModal('places-modal');
     }
     function placeRowHtml(p, st) {
@@ -3417,7 +3472,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       state.rigs.forEach(function (r) { used[placeKey(r.name)] = 1; });
       var ideas = ex ? [] : RIG_NAME_IDEAS.filter(function (n) { return !used[placeKey(n)]; });
       $('r-name-sug').innerHTML = ideas.map(function (n) { return '<button type="button" class="sug" data-idea="' + esc(n) + '"><span>' + esc(n) + '</span></button>'; }).join('');
-      $('rig-modal').querySelector('.sheet-body').scrollTop = 0;
+
       openModal('rig-modal');
     }
     function saveRig() {
@@ -3516,7 +3571,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       renderThumbs('t-thumbs', state.tripFormPhotos);
       setDisc('t-more-wrap', 't-more', !!(ex && (ex.endTime || ex.note || (ex.photos && ex.photos.length))));
       updateTripSaveLabel();
-      $('trip-modal').querySelector('.sheet-body').scrollTop = 0;
+
       openModal('trip-modal');
     }
     function saveTripFromModal() {
@@ -3566,7 +3621,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var tk = currentTackle(trip);
       lureTackle.set(tk, true);
       lureRig.set(tk.rigId, tk.rigName);
-      $('lure-body').scrollTop = 0;
+
       openModal('lure-modal');
     }
     function saveLure() {
@@ -4561,7 +4616,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         state.visibleCount = PAGE_SIZE;
         renderList();
       };
-      var searchT = null;
+
       $('f-location').addEventListener('input', function () {
         var v = this.value;
         clearTimeout(searchT);
@@ -4792,7 +4847,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       bindScrollTitle($('tab-stats'));
       bindScrollTitle($('tab-rigs'));
       bindScrollTitle($('tab-settings'));
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); renderList(); if (state.liveTripId) renderLive(); } });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); } });
       if (window.matchMedia) {
         var mq = matchMedia('(prefers-color-scheme: light)');
         var onScheme = function () { if (themePref() === 'auto') applyTheme(true); };
@@ -5502,7 +5557,7 @@ window.ART = (function () {
     $('sk-note').value = ex ? (ex.note || '') : '';
     $('sk-species-other').value = ex && speciesList().indexOf(ex.species) === -1 ? ex.species : '';
     renderSpecies(); renderPhoto();
-    modal.querySelector('.sheet-body').scrollTop = 0;
+
     if (app()) app().openModal('sk-modal');
   }
   function closeModal() { if (app()) app().closeModal('sk-modal'); }
@@ -6354,6 +6409,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .wx-strip .ws-v{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wx-strip .chev svg{width:18px;height:18px;color:var(--text-2)}
 .wx-card{background:var(--surface);border:1px solid var(--sep);border-radius:20px;padding:12px;margin-bottom:12px;cursor:pointer}
+  .wx-detail-slot.has-weather{min-height:168px;display:flow-root}
 .wx-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .wx-tiles div{background:var(--surface-2);border-radius:14px;padding:10px 4px;text-align:center;min-width:0}
 .wx-tiles b{display:block;font:800 18px/1.15 var(--font-num);white-space:nowrap}
@@ -6566,15 +6622,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
     pending[tripId] = true; rerender(trip);
     var cp = c ? Promise.resolve(c) : (live ? app.getGPS() : Promise.reject(new Error(T('У водоёма нет точки на карте'))));
     return cp.then(function (pos) { return wxAt(pos.lat, pos.lon, trip.startTime); }).then(function (w) {
-      var t = app.findTrip(tripId); if (!t) return;
+      var t = app.findTrip(tripId); if (!t || t.startTime !== trip.startTime || t.placeId !== trip.placeId ||
+        t.lat !== trip.lat || t.lon !== trip.lon) { delete pending[tripId]; rerender(t); return; }
       var nt = copy(t); nt.weather = w;
-      return app.dbPut('trips', nt).then(app.reloadAllData).then(function () { delete pending[tripId]; app.renderAll(); });
+      return app.dbPut('trips', nt).then(app.reloadAllData).then(function () { delete pending[tripId]; rerender(app.findTrip(tripId)); });
     })['catch'](function (e) {
       delete pending[tripId]; rerender(app.findTrip(tripId));
       if (!silent) app.toast(netErr(e) ? T('Нет сети — погода не загружена') : ((e && e.message) || T('Погода не загружена')), { icon: 'warning', duration: 4500 });
     });
   }
-  function rerender() { app.renderAll(); }
+  function rerender(trip) {
+    if (!trip) return;
+    if (app.state.liveTripId === trip.id) decorateLive(trip);
+    if (app.state.selectedTripId === trip.id) decorateDetail(trip, $('detail-content'));
+  }
   function netErr(e) { return !navigator.onLine || !e || e.name === 'AbortError' || e.name === 'TypeError' || /^HTTP /.test(e.message || ''); }
 
   /* ---------- Вставки в живой режим и карточку рыбалки ---------- */
@@ -6588,6 +6649,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     if (pending[trip.id]) html = '<button type="button" class="wx-strip" disabled>' + wIcon('cloud') + '<span class="ws-main"><span class="ws-l">' + T('Погода') + '</span><span class="ws-v">' + T('Загружаю…') + '</span></span></button>';
     else if (w && w.pressure != null) html = '<button type="button" class="wx-strip" id="wx-live">' + wIcon(wcode(w.code).k) + '<span class="ws-main"><span class="ws-l">' + T('Условия на старте') + '</span><span class="ws-v">' + shortLine(w) + '</span></span><span class="chev">' + ico('chevR') + '</span></button>';
     else html = '<button type="button" class="wx-strip" id="wx-live-load">' + wIcon('cloud') + '<span class="ws-main"><span class="ws-l">' + T('Погода и давление') + '</span><span class="ws-v">' + T('Нажмите, чтобы загрузить') + '</span></span><span class="chev">' + ico('chevR') + '</span></button>';
+    var old = box.querySelector('.wx-strip');
+    if (old) old.remove();
     anchor.insertAdjacentHTML('afterend', html);
     if ($('wx-live')) $('wx-live').onclick = function () { openSheet({ trip: trip, live: true }); };
     if ($('wx-live-load')) $('wx-live-load').onclick = function () { loadTripWeather(trip.id); };
@@ -6611,8 +6674,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
     } else if ((c || live) && Date.now() - trip.startTime < 92 * DAY) {
       html = head + '<button type="button" class="btn btn-secondary btn-lg w100" id="wx-d-load" style="margin-bottom:12px;">' + gl('refresh') + T('Загрузить погоду на начало') + '</button>';
     } else if (onMap) html = head;
-    if (!html) return;
-    hero.insertAdjacentHTML('afterend', html);
+    var slot = el.querySelector('.wx-detail-slot');
+    if (!html) { if (slot) slot.remove(); return; }
+    if (!slot) {
+      slot = document.createElement('div');
+      hero.insertAdjacentElement('afterend', slot);
+    }
+    slot.className = 'wx-detail-slot' + (html === head ? '' : ' has-weather');
+    slot.innerHTML = html;
     if ($('wx-d-card')) $('wx-d-card').onclick = function () { openSheet({ trip: trip }); };
     if ($('wx-d-load')) $('wx-d-load').onclick = function () { loadTripWeather(trip.id); };
     if ($('wx-d-map')) $('wx-d-map').onclick = function () { MAP.focusTrip(trip.id); };
@@ -6628,10 +6697,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
   document.body.appendChild(sheet);
   sheet.addEventListener('click', function (e) { if (e.target === sheet) app.closeModal('wx-modal'); });
   $('wx-close').onclick = function () { app.closeModal('wx-modal'); };
-  var cur = null; /* { trip, live, lat, lon, label } */
+  var cur = null, weatherRequest = 0; /* { trip, live, lat, lon, label } */
 
   function openSheet(o) {
     cur = o;
+    weatherRequest++;
+    $('wx-body').textContent = '';
     var trip = o.trip;
     $('wx-title').textContent = trip ? (o.live ? T('Погода сейчас') : T('Погода на старте')) : T('Погода');
     $('wx-refresh').style.visibility = (trip && !o.live) ? 'hidden' : 'visible';
@@ -6640,14 +6711,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
     app.openModal('wx-modal');
   }
   function loadSheet(force) {
-    var o = cur, c = o.trip ? tripCoords(o.trip) : { lat: o.lat, lon: o.lon };
+    var request = ++weatherRequest, o = cur, c = o.trip ? tripCoords(o.trip) : { lat: o.lat, lon: o.lon };
     if (!c) { $('wx-body').innerHTML = '<div class="empty">' + T('Нет координат для прогноза') + '</div>'; return; }
-    if (!$('wx-body').innerHTML || force) $('wx-body').innerHTML = '<div class="empty">' + T('Загружаю…') + '</div>';
+    if (!$('wx-body').innerHTML) $('wx-body').innerHTML = '<div class="empty">' + T('Загружаю…') + '</div>';
     wxNow(c.lat, c.lon, force).then(function (w) {
-      if (cur !== o) return;
+      if (cur !== o || request !== weatherRequest) return;
       renderSheet(w, o.trip ? (o.trip.location || '') : (o.label || ''), o.trip && o.trip.weather);
     }, function () {
-      if (cur !== o) return;
+      if (cur !== o || request !== weatherRequest) return;
       if (o.trip && o.trip.weather) renderSheet(o.trip.weather, o.trip.location || '');
       else $('wx-body').innerHTML = '<div class="empty"><div class="empty-t">' + T('Нет сети') + '</div><div>' + T('Прогноз загрузится, когда появится интернет') + '</div></div>';
     });
@@ -6730,7 +6801,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     html += mineHtml();
     html += '<div class="wx-src">' + T('Данные: Open-Meteo.com · тап по давлению — сменить мм / гПа') + '</div>';
     $('wx-body').innerHTML = html;
-    $('wx-unit').onclick = function () { lsSet(PU_KEY, pUnit() === 'mm' ? 'hpa' : 'mm'); app.haptic(8); renderSheet(w, label, startW); app.renderAll(); MAP.refreshWx(false); };
+    $('wx-unit').onclick = function () { lsSet(PU_KEY, pUnit() === 'mm' ? 'hpa' : 'mm'); app.haptic(8); renderSheet(w, label, startW); rerender(app.findTrip(app.state.liveTripId)); rerender(app.findTrip(app.state.selectedTripId)); MAP.refreshWx(false); };
     if (w.series) bindScrub(w.series);
   }
 
@@ -6875,11 +6946,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
     fitted: false, sel: null, wxAt: null, focusIds: null,
     onShow: function () {
       MAP.active = true;
+      var session = MAP.session = (MAP.session || 0) + 1;
       document.getElementById('app-shell').classList.add('map-mode');
       MAP.renderFilters(); MAP.updateLive();
       loadLeaflet().then(function () { return loadSpots(); }).then(function () {
+        if (!MAP.active || session !== MAP.session) return;
         MAP.init(); MAP.draw();
-        setTimeout(function () { MAP.map.invalidateSize(); if (MAP.focusIds) MAP.fitTo(MAP.focusIds); else if (!MAP.fitted) MAP.fitAll(true); MAP.focusIds = null; MAP.refreshWx(false); }, 60);
+        requestAnimationFrame(function () {
+          if (!MAP.active || session !== MAP.session) return;
+          MAP.map.invalidateSize({ pan: false, animate: false });
+          if (MAP.focusIds) MAP.fitTo(MAP.focusIds); else if (!MAP.fitted) MAP.fitAll(true);
+          MAP.focusIds = null; MAP.refreshWx(false);
+        });
       })['catch'](function () {
         $('mp-load').innerHTML = '<div><b style="color:var(--text);font-size:17px;">' + T('Карта не загрузилась') + '</b><br>' + T('Для первой загрузки карты нужен интернет. Потом она откроется и без сети.') + '</div><button type="button" class="btn btn-secondary" id="mp-retry">' + T('Повторить') + '</button>';
         $('mp-retry').onclick = MAP.onShow;
@@ -6891,6 +6969,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
       var L = window.L;
       $('mp-load').remove && $('mp-load').remove();
       MAP.map = L.map('mp-map', { zoomControl: false, attributionControl: true, worldCopyJump: true, tap: false }).setView([53.3, -8], 6);
+      if (window.ResizeObserver) {
+        MAP.resizeObserver = new ResizeObserver(function () {
+          if (!MAP.active || MAP.resizeFrame) return;
+          MAP.resizeFrame = requestAnimationFrame(function () {
+            MAP.resizeFrame = 0;
+            if (MAP.active) MAP.map.invalidateSize({ pan: false, animate: false });
+          });
+        });
+        MAP.resizeObserver.observe($('mp-map'));
+      }
       MAP.layers.osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: 'anonymous', className: 'mp-osm', attribution: '© OpenStreetMap' });
       MAP.layers.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, crossOrigin: 'anonymous', attribution: '© Esri, Maxar' });
       MAP.layers[MAP.base].addTo(MAP.map);
