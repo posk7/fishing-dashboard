@@ -1,9 +1,9 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '2026-12-30.5';
+var VERSION = '3.0';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
-var VENDOR = ['./duo-180.png','./duo-192.png','./duo-512.png'];
+var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
 /* Карта: библиотека Leaflet (CDN) и просмотренные тайлы — в отдельных кэшах, чтобы карта открывалась без сети */
 var MAP_CACHE = 'fd-map-v1', TILE_CACHE = 'fd-tiles-v1', TILE_MAX = 3000;
 var MAP_LIB = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net)\/.*leaflet/;
