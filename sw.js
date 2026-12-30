@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '2026-12-29.2';
+var VERSION = '2026-12-30.1';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = [];
