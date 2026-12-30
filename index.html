@@ -2661,6 +2661,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       if (name === 'rigs') renderRigs();
       if (name === 'settings') renderSettings();
       if (name === 'trophies' && window.FD_TROPHIES) window.FD_TROPHIES.onShow();
+      if (window.Carp && name.startsWith('carp')) Carp.render();
       if (name === 'map' && window.FD_MAP) window.FD_MAP.onShow();
     }
     function bindScrollTitle(el) {
@@ -2676,6 +2677,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       if (state.activeTab === 'stats') renderStats();
       if (state.activeTab === 'rigs') renderRigs();
       if (state.activeTab === 'settings') renderSettings();
+      if (window.Carp && Carp.enabled) Carp.render();
       if (state.activeTab === 'map' && window.FD_MAP) { window.FD_MAP.draw(); window.FD_MAP.updateLive(); }
       if ($('places-modal').classList.contains('open')) renderPlacesList();
     }
@@ -4518,6 +4520,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
         ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 2.4 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
+      if (window.Carp) Carp.settings(box);
 
       var segs = box.querySelectorAll('[data-theme-set]');
       for (var i = 0; i < segs.length; i++) segs[i].onclick = function () { setTheme(this.getAttribute('data-theme-set')); };
@@ -4615,9 +4618,10 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var trophiesApi = window.FD_TROPHIES;
       var trophiesP = trophiesApi && trophiesApi.all ? trophiesApi.all() : Promise.resolve([]);
       var spotsP = window.FD_SPOTS ? window.FD_SPOTS.all() : Promise.resolve([]);
-      return Promise.all([dbGetAll('places'), dbGetAll('lures'), dbGetAll('rigs'), trophiesP, spotsP]).then(function (r) {
-        if (!state.trips.length && !state.catches.length && !r.some(function (items) { return items.length; })) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
+      return Promise.all([dbGetAll('places'), dbGetAll('lures'), dbGetAll('rigs'), trophiesP, spotsP, window.Carp.snapshot()]).then(function (r) {
+        if (!state.trips.length && !state.catches.length && !r.slice(0,5).concat(r[5]).some(function (items) { return items.length; })) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
         var sections = [['trips', state.trips], ['catches', state.catches], ['places', r[0]], ['lures', r[1]], ['rigs', r[2]], ['trophies', r[3]], ['spots', r[4] || []]];
+        if (r[5][0].length) sections.push(['carp', r[5][0]]); if(r[5][1].length) sections.push(['carpKits',r[5][1]]);
         var parts = [new Blob(['{"app":"FishingDiary","version":3,"format":"chunked","exportedAt":' + Date.now() + ',\n'])];
         var total = sections.reduce(function (s, x) { return s + x[1].length; }, 0), done = 0, chain = Promise.resolve();
         sections.forEach(function (sec, si) {
@@ -4672,6 +4676,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       return step();
     }
     function checkImport(section, r, seen) {
+      if ((section === 'carp' && !window.Carp.valid(r)) || (section === 'carpKits' && !window.Carp.validKit(r))) throw new Error('json');
       var key = section + ':' + (r && r.id);
       if (!r || !r.id || seen.has(key) || (r.photos && !Array.isArray(r.photos))) throw new Error('json');
       seen.add(key);
@@ -4697,7 +4702,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         }
         if (section && t && t.charAt(0) !== ']') throw new Error('json');
         if (m) {
-          if (!/^(trips|catches|places|lures|rigs|trophies|spots)$/.test(m[1])) throw new Error('json');
+          if (!/^(trips|catches|places|lures|rigs|trophies|spots|carp|carpKits)$/.test(m[1])) throw new Error('json');
           section = m[1];
         }
         if (t.charAt(0) === ']') section = null;
@@ -4721,10 +4726,12 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
 
     }
     function makeImporter() {
-      var cur = getActiveTrip(), hasActive = !!cur, batch = {}, OK = { trips: 1, catches: 1, places: 1, lures: 1, rigs: 1, trophies: 1, spots: 1 };
+      var cur = getActiveTrip(), hasActive = !!cur, batch = {}, OK = { trips: 1, catches: 1, places: 1, lures: 1, rigs: 1, trophies: 1, spots: 1, carp: 1, carpKits: 1 };
+      var carpRows=[],carpKits=[];
       var imp = {
         add: function (s, r) {
           if (!OK[s] || !r || !r.id || (s === 'catches' && !r.tripId)) return Promise.resolve();
+          if(s==='carp'||s==='carpKits'){(s==='carp'?carpRows:carpKits).push(r);return Promise.resolve();}
           if (s === 'trips' && r.status === 'active') { /* активной может быть только одна рыбалка */
             if (hasActive && !(cur && cur.id === r.id)) { r.status = 'finished'; if (!r.endTime) r.endTime = r.startTime; }
             hasActive = true;
@@ -4739,7 +4746,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
           if (s === 'trophies') return window.FD_TROPHIES && window.FD_TROPHIES.putMany ? window.FD_TROPHIES.putMany(l) : Promise.resolve();
           return importRecords(s, l);
         },
-        finish: function () { return Object.keys(batch).reduce(function (p, s) { return p.then(function () { return imp.flush(s); }); }, Promise.resolve()); }
+        finish: function () { return Object.keys(batch).reduce(function (p, s) { return p.then(function () { return imp.flush(s); }); }, Promise.resolve()).then(function(){if(carpRows.length||carpKits.length)return window.Carp.putMany(carpRows,carpKits);}); }
       };
       return imp;
     }
@@ -4756,7 +4763,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         var data;
         try { data = JSON.parse(text); } catch (e) { throw new Error('json'); }
         var seen = new Set(), lists = {}, counts = {};
-        ['trips', 'catches', 'places', 'lures', 'rigs', 'trophies', 'spots'].forEach(function (s) {
+        ['trips', 'catches', 'places', 'lures', 'rigs', 'trophies', 'spots','carp','carpKits'].forEach(function (s) {
           lists[s] = data && Array.isArray(data[s]) ? data[s] : [];
           lists[s].forEach(function (r) { checkImport(s,r,seen); });
           counts[s] = lists[s].length;
@@ -4773,8 +4780,10 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         return /"format"\s*:\s*"chunked"/.test(head) ? scanChunked(file)['catch'](function (e) { if (e instanceof SyntaxError) throw new Error('json'); throw e; }) : scanLegacy(file);
       }).then(function (src) {
         var c = src.counts, t = c.trips || 0, f = c.catches || 0, rg = c.rigs || 0, tr = c.trophies || 0;
-        if (!t && !f && !c.places && !c.lures && !rg && !tr && !c.spots) { toast(T('В файле нет данных'), { icon: 'warning' }); return; }
+        if (!t && !f && !c.places && !c.lures && !rg && !tr && !c.spots && !c.carp && !c.carpKits) { toast(T('В файле нет данных'), { icon: 'warning' }); return; }
         var what = [t + ' ' + plural(t, F_TRIP), f + ' ' + plural(f, F_FISH), rg + ' ' + plural(rg, F_RIG)];
+        if(c.carpKits)what.push('Комплекты карпа · '+c.carpKits);
+        if (c.carp) what.push('Карповые сессии · ' + c.carp);
         if (c.places) what.push(T('Водоёмы') + ' · ' + c.places);
         if (c.spots) what.push(T('Мои точки') + ' · ' + c.spots);
         if (tr) what.push(tr + ' ' + plural(tr, I18N.forms.trophy));
@@ -7248,13 +7257,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
     },
     renderFilters: function () {
       var dots = { catch: '#FFB547', spot: '#FF7A1A', place: '#2DB7F5' };
-      $('mp-filters').innerHTML = FILTERS.map(function (f) { return '<button type="button" class="mp-chip' + (MAP.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + (dots[f[0]] ? '<i style="background:' + dots[f[0]] + '"></i>' : '') + T(f[1]) + '</button>'; }).join('');
+      $('mp-filters').innerHTML = FILTERS.filter(f=>!window.Carp?.enabled || f[0]!=='catch').map(function (f) { return '<button type="button" class="mp-chip' + (MAP.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + (dots[f[0]] ? '<i style="background:' + dots[f[0]] + '"></i>' : '') + T(f[1]) + '</button>'; }).join('');
     },
     points: function () {
-      var st = app.state, out = [], f = MAP.filter;
+      var st = app.state, out = [], f = window.Carp?.enabled && MAP.filter==='catch' ? 'all' : MAP.filter;
       if (f === 'all' || f === 'place') st.places.forEach(function (p) { if (p.lat != null && !p.archived) out.push({ t: 'place', id: p.id, lat: p.lat, lon: p.lon, o: p }); });
       if (f === 'all' || f === 'spot') spots.forEach(function (s) { out.push({ t: 'spot', id: s.id, lat: s.lat, lon: s.lon, o: s }); });
-      if (f === 'all' || f === 'catch') st.catches.forEach(function (c) { if (c.lat != null) out.push({ t: 'catch', id: c.id, lat: c.lat, lon: c.lon, o: c }); });
+      if (!window.Carp?.enabled && (f === 'all' || f === 'catch')) st.catches.forEach(function (c) { if (c.lat != null) out.push({ t: 'catch', id: c.id, lat: c.lat, lon: c.lon, o: c }); });
       return out;
     },
     icon: function (p) {
@@ -7319,7 +7328,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           '<div class="mp-row"><button type="button" class="btn btn-secondary" id="mp-route">' + gl('route') + T('Маршрут') + '</button><button type="button" class="btn btn-lime" id="mp-open">' + T('Рыбалка') + '</button></div>';
       } else if (t === 'spot') {
         var s = null; spots.forEach(function (x) { if (x.id === id) s = x; }); if (!s) return; lat = s.lat; lon = s.lon;
-        var near = st.catches.filter(function (x) { return x.lat != null && dist(x.lat, x.lon, s.lat, s.lon) <= 60; });
+        var near = (window.Carp?.enabled?[]:st.catches).filter(function (x) { return x.lat != null && dist(x.lat, x.lon, s.lat, s.lon) <= 60; });
         var best = near.reduce(function (m, x) { return (x.weight || 0) > (m ? m.weight || 0 : 0) ? x : m; }, null);
         var k = kind(s.kind);
         html = '<div class="mp-card-h"><div class="mp-card-ico" style="background:' + k.c + '">' + gl('star') + '</div><div style="min-width:0"><div class="mp-card-t">' + esc(s.name) + '</div>' +
@@ -7331,6 +7340,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         p = app.findPlace(id); if (!p) return; lat = p.lat; lon = p.lon;
         var trips = st.trips.filter(function (x) { return x.placeId === id; }), fish = 0, bw = 0;
         trips.forEach(function (x) { (st.byTrip[x.id] || []).forEach(function (c) { fish++; if ((c.weight || 0) > bw) bw = c.weight; }); });
+        if(window.Carp?.enabled) {
+          trips=Carp.sessions.filter(s=>s.place===p.name).map(s=>({...s,startTime:s.start}));
+          fish=0;bw=0;trips.forEach(s=>Carp.analyse(s).fish.forEach(e=>{fish++;bw=Math.max(bw,e.weight)}));
+        }
         html = '<div class="mp-card-h"><div class="mp-card-ico" style="background:#2DB7F5">' + gl('waves') + '</div><div style="min-width:0"><div class="mp-card-t">' + esc(p.name) + '</div>' +
           '<div class="mp-card-s">' + (trips[0] ? T('последняя рыбалка') + ' ' + app.formatDate(trips[0].startTime) : T('рыбалок ещё не было')) + '</div></div><button type="button" class="mp-card-x" id="mp-x">' + gl('x') + '</button></div>' +
           '<div class="mp-stats"><div><b>' + trips.length + '</b><span>' + T('выездов') + '</span></div><div><b>' + fish + '</b><span>' + T('рыб') + '</span></div><div><b>' + (bw ? app.fmt2(bw) : '—') + '</b><span>' + T('рекорд, кг') + '</span></div></div>' +
@@ -7363,7 +7376,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       })['catch'](function (e) { app.toast((e && e.message) || T('Не удалось получить координаты'), { icon: 'warning', duration: 5000 }); });
     },
     updateLive: function () {
-      var t = app.getActiveTrip(), b = $('mp-live');
+      var t = window.Carp?.enabled ? null : app.getActiveTrip(), b = $('mp-live');
       b.classList.toggle('hidden', !t);
       if (t) { $('mp-live-t').setAttribute('data-start', t.startTime); b.onclick = function () { app.openLive(t.id); }; }
     },
@@ -7407,6 +7420,652 @@ svg.leaflet-image-layer.leaflet-interactive path {
     openSheet({ lat: MAP.wxAt.lat, lon: MAP.wxAt.lon, label: near ? near.name : (MAP.me ? T('Моё место') : T('Центр карты')) });
   };
   loadSpots();
+})();
+</script>
+
+<style>
+html.carp{--olive:#50652c;--soft:#e6ecd9;--btn-bg:#52682c;--btn-text:#fff;--tab-active:#52682c;--bg:#f1f3eb;--surface:#fff;--surface-2:#edf0e6;--text:#20291b;--text-2:#59634d;--bar:#f8faf2;--chart:#69833a;--accent-text:#52682c;--glow:none;--focus:#869f50;--lime:#52682c;--on-lime:white;--status-bg:#f1f3eb}
+html.carp[data-theme=night]{--olive:#c3d98c;--soft:#344326;--btn-bg:#b9d479;--btn-text:#192210;--tab-active:#c3d98c;--bg:#141910;--surface:#20281c;--surface-2:#303927;--text:#f2f5e9;--text-2:#b5c0a6;--bar:#20281c;--accent-text:#bfd88a;--status-bg:#141910}
+.carp #live-banner,.carp .sk-dot,.carp #mp-live,.carp #btn-rigs,.carp #btn-export-csv,.carp .wx-mine{display:none!important}
+.cp{max-width:760px;margin:auto;overflow-wrap:anywhere;width:100%;padding-bottom:24px}
+.cp h1{font-size:30px;letter-spacing:-.8px;margin:6px 0 16px}
+.cp h2,.cp h3,.cp p{margin:0}.cp h2{font-size:22px;letter-spacing:-.4px}.cp h3{font-size:17px}
+.cp .mut,.cp-form small{font-size:14px;color:var(--text-2);line-height:1.45}
+.cp .cp-top,.cp .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cp .row>div{min-width:0}.cp .row+.row{border-top:1px solid var(--sep);padding-top:12px;margin-top:12px}
+.cp button,.cp-form button{cursor:pointer;font-size:15px;min-height:44px;font-weight:700;color:var(--olive);border:0;background:var(--soft);border-radius:13px;padding:8px 12px}
+.cp button:active,.cp-form button:active{opacity:.68}
+.cp button.primary,.cp-form button.primary{background:var(--btn-bg);color:var(--btn-text)}
+.cp button.plain{background:transparent;padding:6px 4px;flex-shrink:0}
+.cp button.wide{display:block;width:100%;min-height:50px;margin:10px 0}
+.cp .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.cp .actions button{flex:1;padding:9px 5px;min-width:92px}
+.cp .card{padding:16px;margin-bottom:12px;border:1px solid var(--sep);border-radius:20px}
+.cp .label{font-weight:750;letter-spacing:1.1px;font-size:11px;text-transform:uppercase;color:var(--olive);margin:18px 0 9px}
+.cp .lake{background:linear-gradient(120deg,#263420,#506331);border-radius:22px;color:#fff;position:relative;overflow:hidden;padding:18px;margin-bottom:14px}
+.lake .tag{font-size:11px;letter-spacing:1.6px;color:#d9eda9;font-weight:800;margin-bottom:8px}
+.lake .carpart{width:min(49%,225px);position:absolute;right:0;top:8px;pointer-events:none}
+.lake .intro{padding-right:44%;min-height:108px;position:relative}.lake .intro p{font-size:14px;margin-top:6px;color:#ebf1dd}
+.cp .lake button.primary{background:#d6ed9b;color:#213015;margin-bottom:0}
+.cp .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.cp .grid>div{border-radius:14px;background:var(--surface);padding:12px 8px;text-align:center;min-width:0}
+.cp .lake .grid{border-top:1px solid #ffffff36;padding-top:12px;margin:14px 0 0}
+.cp .lake .grid>div{background:transparent;padding:0}
+.cp .grid b{display:block;font:800 clamp(18px,5vw,24px)/1.3 var(--font-num);font-variant-numeric:tabular-nums}
+.cp .grid small{font-size:12px;color:var(--text-2)}
+.cp .lake small{color:#e2ebcc}
+.cp .status{color:var(--olive);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.cp .rodnum{display:inline-grid;place-items:center;background:var(--soft);border-radius:11px;width:36px;height:36px;color:var(--olive);font-weight:800;margin-right:8px}
+.cp .row b{font-size:16px}.cp .details{margin-top:7px}
+.cp .danger{color:var(--danger-text);background:var(--danger-soft)}
+.cp .stamp{font-size:13px;color:var(--text-2);white-space:nowrap}
+.cp .line{height:6px;border-radius:4px;background:var(--surface-2);margin:8px 0 14px;overflow:hidden}
+.cp .line i{display:block;height:100%;background:var(--olive)}
+.cp-form label{display:block;font-size:14px;font-weight:650;margin:13px 0 5px}
+.cp-form .input{margin-top:6px;font-size:16px;min-width:0;color:var(--text)}
+.cp-form .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cp-form .pair>*{min-width:0}.cp-form .choices{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.cp-form button[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-text)}
+.cp-form .sheet-body{flex:1 1 auto;padding-bottom:15px}
+.cp-form .sheet-footer button{width:100%;font-size:17px;min-height:50px}
+.cp-form .sheet-title{padding:0 6px;text-align:left}.cp-form [hidden]{display:none}
+#cp-mode .seg{margin-bottom:0}#cp-mode{padding:10px}
+.carp #cp-mode .active{background:var(--btn-bg);color:var(--btn-text)}
+.cp summary{cursor:pointer;font-weight:700;min-height:35px}
+.cp .clock{font-variant-numeric:tabular-nums;font-size:24px;font-weight:750;color:#daefad;margin-top:4px}
+@media(max-width:365px){.cp .rodnum{width:26px;height:29px;margin-right:5px}.cp .row b{font-size:14px}.cp .stamp{white-space:normal}.cp .card{padding:12px}.cp .status{white-space:nowrap}.cp .cp-top h2{font-size:19px}.cp .grid small{font-size:11px}}
+
+.cp-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--sep);font-size:15px}
+.cp-kv b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cp-kv+p,.cp .cp-top+p{margin-top:10px}
+.cp .cp-rank summary{color:var(--olive)}
+.cp-rank .line{margin-bottom:3px}
+.cp-result+.cp-result{margin-top:15px}
+.cp .cp-result .mut{margin:4px 0}
+.cp .rod-kit{font-size:14px;font-weight:650;color:var(--olive);margin-top:8px}
+.cp-form h3{margin:18px 0 0;color:var(--olive);font-size:16px}
+#kit-detail{font-size:14px;margin:6px 0 8px;overflow-wrap:anywhere;color:var(--text-2)}
+#new-inline{width:100%}
+.cp .cp-tools{margin:8px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cp-tools h1{margin:0;font-size:25px}
+.cp .cp-tools button{flex-shrink:0}
+.cp-form .input, .cp .input{max-width:100%;min-width:0}
+.cp .card .row{flex-wrap:wrap}
+.cp .status{font-variant-numeric:tabular-nums}
+.cp .card .actions{gap:6px}
+.cp .card .actions button{min-width:78px;font-size:14px}
+#cp-mode .cp-access{margin-top:10px;border:none;border-radius:12px;min-height:44px;background:var(--soft);width:100%;font-size:16px;color:var(--olive);font-weight:750}
+.cp .cp-rowhint{font-size:13px;font-weight:600;color:var(--text-2);margin-top:5px}
+
+</style>
+<script>
+(function(){
+'use strict';
+const app=window.FD_APP, $=id=>document.getElementById(id), esc=app.esc;
+const art='<svg class="carpart" viewBox="0 0 220 145" aria-hidden="true"><defs><linearGradient id="cp-g" x2="0" y2="1"><stop stop-color="#938553"/><stop offset=".48" stop-color="#e7c77d"/><stop offset="1" stop-color="#f8efc9"/></linearGradient><pattern id="cp-sc" width="13" height="14" patternUnits="userSpaceOnUse"><path d="M0 0Q12 7 0 14M7 -7Q19 0 7 7Q19 14 7 21" fill="none" stroke="#584c24" opacity=".38" stroke-width="1.2"/></pattern></defs><g stroke="#cddd98" opacity=".24" fill="none"><ellipse cx="113" cy="106" rx="97" ry="15"/><ellipse cx="113" cy="106" rx="74" ry="10"/><ellipse cx="113" cy="106" rx="108" ry="25"/></g><g transform="rotate(-8 105 75)"><path fill="#b68e49" d="M142 67Q184 68 208 38L197 72L212 102Q180 91 142 84M67 40L80 18Q104 28 139 42L146 58M102 91L119 115L124 94M137 88L157 103L154 81"/><path id="cp-body" d="M14 78Q17 66 40 56C75 16 117 28 151 59L177 69L176 83Q155 82 130 94Q63 115 26 88L15 88L20 82Z" fill="url(#cp-g)"/><path d="M54 46Q75 71 52 98Q120 107 170 81L170 67Q96 14 54 46" fill="url(#cp-sc)"/><path d="M48 53Q70 72 44 93M25 82Q12 85 11 98M25 86Q23 100 30 101" stroke="#604b27" fill="none" stroke-width="2"/><path fill="#ae7736" d="M58 78Q80 78 88 100Q65 100 58 78"/><circle cx="35" cy="70" r="5" fill="#262b1a" stroke="#ffe0a2" stroke-width="2"/><circle cx="34" cy="69" r="1.6" fill="white"/></g></svg>';
+const names={carp:'Сессии',carpStats:'Статистика',carpBest:'Трофеи',carpGear:'Мои снасти'};
+let mode=false, sessions=[], selected='', busy=false, ready=false;
+const storageKey='fd_style';
+try{mode=localStorage.getItem(storageKey)==='carp'}catch(e){}
+const tabs=['trips','stats','trophies'].map(k=>document.querySelector('.tab-item[data-tab="'+k+'"]'));
+const keys=Object.keys(names);
+keys.forEach(k=>{
+ const pane=document.createElement('section');pane.id='tab-'+k;pane.className='tab-pane';
+ pane.innerHTML='<div class="cp" id="'+k+'"></div>';document.querySelector('.main-area').appendChild(pane);
+ pane.onscroll=()=>{if(app.state.activeTab===k)$('nav-title').classList.toggle('visible',pane.scrollTop>40)};
+});
+document.body.insertAdjacentHTML('beforeend','<div id="cp-modal" class="modal-backdrop"><form id="cp-form" class="sheet cp-form"><div class="sheet-header"><div class="grabber"></div><div class="sheet-bar"><strong id="cp-title" class="sheet-title"></strong><button type="button" id="cp-back">Отмена</button></div></div><div class="sheet-body" id="cp-fields"></div><div class="sheet-footer"><button id="cp-save" class="primary" type="submit">Сохранить</button></div></form></div>');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const active=()=>sessions.find(s=>!s.end);
+const current=()=>sessions.find(s=>s.id===selected)||active();
+const clone=v=>JSON.parse(JSON.stringify(v));
+const error=()=>app.toast('Не удалось сохранить данные. Проверьте свободное место.',{icon:'warning'});
+let kits=[],generation=0,blocked=false;
+const db=new Promise((resolve,reject)=>{
+ const q=indexedDB.open('FDCarp',2);
+ q.onupgradeneeded=()=>{
+  for(const name of ['sessions','kits'])if(!q.result.objectStoreNames.contains(name))q.result.createObjectStore(name,{keyPath:'id'});
+ };
+ q.onblocked=()=>{blocked=true;render();app.toast('Закройте старую вкладку дневника для обновления снастей.')};
+ q.onsuccess=()=>{blocked=false;q.result.onversionchange=()=>q.result.close();resolve(q.result)};
+ q.onerror=()=>reject(q.error);
+});
+async function snapshot(){
+ const d=await db;
+ return new Promise((ok,no)=>{
+  const tx=d.transaction(['sessions','kits']);
+  const a=tx.objectStore('sessions').getAll(), b=tx.objectStore('kits').getAll();
+  tx.oncomplete=()=>ok([a.result,b.result]);tx.onabort=()=>no(tx.error);
+ });
+}
+async function load(){
+ const version=++generation, [rows,gear]=await snapshot();
+ if(version!==generation)return;
+ sessions=rows.sort((a,b)=>b.start-a.start);
+ kits=gear.sort((a,b)=>a.name.localeCompare(b.name));ready=true;
+ if(mode)render();
+}
+async function write(rows=[],gear=[],remove=null,importing=false){
+ const d=await db;
+ if(rows.some(s=>!valid(s))||gear.some(k=>!validKit(k)))throw Error('invalid');
+ await new Promise((ok,no)=>{
+  const tx=d.transaction(['sessions','kits'],'readwrite'), store=tx.objectStore('sessions'),catalog=tx.objectStore('kits');
+  tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('conflict'));
+  const check=(old,row)=>importing||((old?.rev||0)===(row.rev||0)&&(!row.rev||old));
+  const put=(os,old,row)=>{
+   if(!check(old,row)){tx.abort();return}
+   os.put({...row,rev:(old?.rev||0)+1});
+  };
+  if(remove){
+   const q=store.get(remove.id);
+   q.onsuccess=()=>{if(!q.result||!check(q.result,remove))tx.abort();else store.delete(remove.id)};
+  }
+  if(rows.length){
+   // Проверка единственной активной сессии нужна при создании и импорте.
+   if(importing||!rows[0].rev){
+    const q=store.getAll();
+    q.onsuccess=()=>{
+     const map=new Map(q.result.map(s=>[s.id,s]));
+     for(const row of rows)map.set(row.id,row);
+     if([...map.values()].filter(s=>!s.end).length>1){tx.abort();return}
+     const old=new Map(q.result.map(s=>[s.id,s]));
+     for(const row of rows)put(store,old.get(row.id),row);
+    };
+   }else{
+    const row=rows[0],q=store.get(row.id);
+    q.onsuccess=()=>put(store,q.result,row);
+   }
+  }
+  for(const k of gear){
+   const q=catalog.get(k.id);q.onsuccess=()=>put(catalog,q.result,k);
+  }
+ });
+ await load();
+}
+async function commit(s,remove=false){
+ if(busy)return;busy=true;
+ try{
+  await write(remove?[]:[s],[],remove?s:null);
+  selected=remove?'':s.id;
+  app.closeModal('cp-modal');render();app.haptic(12);
+ }catch(e){
+  await load().catch(()=>{});
+  const message=e.message==='invalid'?'Проверьте время, забросы и занятые комплекты.':'Не сохранено. Откройте запись заново и проверьте свободное место.';
+  app.toast(message,{icon:'warning'});
+  if($('cp-error'))$('cp-error').textContent=message;
+ }finally{busy=false}
+}
+
+function switchMode(next,go){
+ mode=next;document.documentElement.classList.toggle('carp',mode);
+ tabs.forEach((b,i)=>{b.dataset.tab=mode?keys[i]:['trips','stats','trophies'][i]});
+ tabs[0].lastElementChild.textContent=mode?'Сессии':window.FD_I18N.T('Рыбалки');
+ if(go){
+  try{localStorage.setItem(storageKey,mode?'carp':'spin')}catch(e){app.toast('Режим не сохранён')}
+  selected='';app.switchTab(mode?'carp':'trips');app.haptic(12);
+ }
+}
+function settings(box){
+ box.insertAdjacentHTML('afterbegin','<div class="section-h"><span>Стиль рыбалки</span></div><div id="cp-mode" class="card"><div class="seg">'+
+ ['Спиннинг','Карп'].map((l,i)=>'<button class="seg-btn '+(i===+mode?'active':'')+'" aria-pressed="'+(i===+mode)+'">'+l+'</button>').join('')+
+ '</div><div class="footnote" style="margin:10px 5px 2px">Дневники раздельные. Водоёмы, точки и резервная копия общие.</div></div>');
+ $('cp-mode').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>switchMode(!!i,true));
+ if(mode){
+   const b=document.createElement('button');b.className='cp-access';b.textContent='Мои снасти · '+kits.filter(k=>!k.archived).length;
+   b.onclick=()=>openKits('settings');$('cp-mode').appendChild(b);
+ }
+ if(mode){const c=box.querySelector('.counts');if(c)c.innerHTML='<div><b>'+sessions.length+'</b>Сессии</div><div><b>'+sessions.reduce((n,s)=>n+analyse(s).fish.length,0)+'</b>Улов</div><div><b>'+sessions.reduce((n,s)=>n+analyse(s).bites.length,0)+'</b>Поклёвки</div>';const meter=box.querySelector('#storage-meter');if(meter){meter.style.display='none';if(meter.nextElementSibling)meter.nextElementSibling.style.display='none';if(meter.previousElementSibling)meter.previousElementSibling.style.display='none'}}
+}
+const time=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+const num=n=>Number(n.toFixed(2)).toLocaleString('ru-RU',{maximumFractionDigits:2});
+const duration=ms=>{if(ms>0&&ms<60000)return '‹1 мин';const m=Math.floor(Math.max(ms,0)/60000);return (m>=1440?Math.floor(m/1440)+' д ':'')+String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const elapsed=t=>{const ms=Math.max(0,Date.now()-t);return (ms<60000?'00:00':duration(ms))+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')};
+const timer=t=>'<span data-clock="'+t+'">'+elapsed(t)+'</span>';
+const btn=(a,t,c='',id='')=>'<button type="button" data-do="'+a+'" data-id="'+id+'" class="'+c+'">'+t+'</button>';
+const grid=pairs=>'<div class="grid">'+pairs.map(([v,t])=>'<div><b>'+v+'</b><small>'+t+'</small></div>').join('')+'</div>';
+const label=t=>'<div class="label">'+t+'</div>';
+const title=s=>esc(s.place)+(s.sector?' · '+esc(s.sector):'');
+const descriptor=r=>[r.gear?.name,r.bait,r.flavour,r.size?r.size+' мм':'',r.rig,r.distance?r.distance+' м':'',r.depth?'гл. '+r.depth+' м':''].filter(Boolean).map(esc).join(' · ');
+const types={cast:'Заброс',stop:'Вымотано',feed:'Закорм',fish:'Улов',lost:'Сход',miss:'Пустая поклёвка'};
+// Один проход по журналу. Время закорма можно вводить задним числом.
+const HOUR=3600000;
+const identity=v=>typeof v==='string'&&/^[a-z0-9]+$/.test(v);
+const textValue=v=>typeof v==='string'&&!!v.trim();
+const kitKeys=['name','rodBrand','rodModel','length','test','reelBrand','reelModel','reelSize','line','diameter','leader','hook','weight','note'];
+function validKit(k){
+ return !!k&&identity(k.id)&&textValue(k.name)&&kitKeys.every(key=>k[key]==null||typeof k[key]==='string')&&
+  (k.rev==null||Number.isSafeInteger(k.rev)&&k.rev>=0);
+}
+function analyse(s,now=Date.now()){
+ const waits=[],lines=s.rods.map(()=>null),spans=[],fish=[],feeds=[],bites=[],problems=[];
+ const end=s.end||now, used=new Map();
+ function close(i,t){
+  const line=lines[i];if(!line)return;
+  spans.push({...line,ms:t-line.time});
+  if(line.setup.gear)used.delete(line.setup.gear.id);
+  lines[i]=null;
+ }
+ s.events.forEach((e,index)=>{
+  const i=e.rod;
+  if(!Number.isFinite(e.time)||e.time<s.start||e.time>end){problems.push(index);return}
+  if(e.kind==='feed'){feeds.push(e);return}
+  if(!Number.isInteger(i)||i<0||i>=lines.length){problems.push(index);return}
+  if(e.kind==='cast'){
+   const k=e.setup?.gear;
+   if(!textValue(e.setup?.bait)||k&&(!validKit(k)||used.has(k.id)&&used.get(k.id)!==i)){problems.push(index);return}
+   if(lines[i]&&e.time<lines[i].time){problems.push(index);return}
+   close(i,e.time);
+   if(k)used.set(k.id,i);
+   lines[i]={time:e.time,rod:i,setup:e.setup,bites:0,fish:0,session:s.id,place:s.place,start:s.start};
+   return;
+  }
+  const line=lines[i];
+  if(!line||e.time<line.time||!['stop','miss','lost','fish'].includes(e.kind)){problems.push(index);return}
+  if(e.kind!=='stop'){
+   if(!line.bites)waits.push(e.time-line.time);
+   line.bites++;
+   const bite={...e,setup:line.setup};
+   bites.push(bite);
+   if(e.kind==='fish'){fish.push(bite);line.fish++}
+  }
+  if(e.kind!=='miss')close(i,e.time);
+ });
+ const running=s.end?lines.map(()=>null):lines.slice();
+ lines.forEach((_,i)=>close(i,end));
+ return {running,spans,fish,feeds,bites,waits,problems};
+}
+function valid(s){
+ if(!s||!identity(s.id)||!textValue(s.place)||!Number.isFinite(s.start)||s.start<=0||
+    s.start>Date.now()||s.end!=null&&(!Number.isFinite(s.end)||s.end<s.start||s.end>Date.now())||
+    !Array.isArray(s.rods)||!s.rods.length||!Array.isArray(s.events))return false;
+ if(!s.rods.every(r=>r&&textValue(r.name)&&(!r.gear||validKit(r.gear))))return false;
+ const last=s.rods.map(()=>s.start);
+ for(const e of s.events){
+  if(!e||!Number.isFinite(e.time))return false;
+  if(e.kind==='cast'){
+   const r=e.setup;
+   if(!r||!textValue(r.bait)||typeof (r.rig??'')!=='string'||typeof (r.flavour??'')!=='string')return false;
+   if(['distance','depth','size'].some(k=>r[k]!==''&&r[k]!=null&&(!Number.isFinite(r[k])||r[k]<=0)))return false;
+  }
+  if(e.kind==='feed'){
+   if(!textValue(e.mix)||!Number.isFinite(e.kg)||e.kg<=0)return false;
+   continue;
+  }
+  if(e.time<last[e.rod])return false;
+  last[e.rod]=e.time;
+  if(e.kind==='fish'&&(!textValue(e.species)||!Number.isFinite(e.weight)||e.weight<0))return false;
+ }
+ return !analyse(s).problems.length;
+}
+function summary(list){
+ const ids=new Set(),m={ms:0,effort:0,fish:[],waits:[],bites:[],spans:[],feeds:[],wins:0,n:0,excluded:0};
+ for(const s of list){
+  if(!s.end||ids.has(s.id))continue;
+  if(!valid(s)){m.excluded++;continue}
+  ids.add(s.id);
+  const a=analyse(s);
+  for(const name of ['fish','waits','bites','spans','feeds'])for(const x of a[name])m[name].push(x);
+  m.ms+=s.end-s.start;
+  m.effort+=a.spans.reduce((v,x)=>v+x.ms,0);
+  m.n++;if(a.fish.length)m.wins++;
+ }
+ const n=m.fish.length;
+ m.real=m.bites.length?n/m.bites.length:null;
+ m.perHour=m.effort?n*HOUR/m.effort:null;
+ m.perDay=m.ms?n*24*HOUR/m.ms:null;
+ m.wait=m.waits.length?m.waits.reduce((v,x)=>v+x,0)/m.waits.length:null;
+ m.kg=m.feeds.reduce((v,x)=>v+x.kg,0);
+ m.weights=totals(m.fish);
+ return m;
+}
+function breakdown(spans,by){
+ const groups=new Map();
+ for(const x of spans){
+  const r=x.setup,k=r.gear;
+  let key,title;
+  if(by==='gear'){
+   key=k?'kit:'+k.id:x.session+':'+x.rod;
+   title=k?k.name:(r.name||'Удилище №'+(x.rod+1))+' · '+x.place+' · '+date(x.start)+' '+time(x.start)+' · №'+(x.rod+1);
+  }else if(by==='position'){
+   key=x.rod;title='№'+(x.rod+1)+' · '+r.name;
+  }else if(by==='bait'){
+   const parts=[r.bait,r.flavour,r.size?r.size+' мм':''].map(v=>String(v||'').trim());
+   key=JSON.stringify(parts).toLocaleLowerCase();title=parts.filter(Boolean).join(' · ');
+  }else if(by==='rig'){
+   title=r.rig?.trim()||'Не указан';key=title.toLowerCase();
+  }else{
+   key=r[by]||'';title=key?num(+key)+' м':'Не указано';
+  }
+  const row=groups.get(key)||{key,title,n:0,b:0,ms:0,casts:0,sessions:new Set()};
+  row.n+=x.fish;row.b+=x.bites;row.ms+=x.ms;row.casts++;row.sessions.add(x.session);groups.set(key,row);
+ }
+ return [...groups.values()].sort((a,b)=>b.n-a.n||b.ms-a.ms);
+}
+
+function totals(fish){
+ const w=fish.filter(e=>e.weight>0);
+ return {n:w.length,total:w.reduce((v,e)=>v+e.weight,0),best:w.reduce((v,e)=>Math.max(v,e.weight),0)};
+}
+function overview(fish){
+ const w=totals(fish);
+ return grid([[fish.length,'Поймано'],[w.n?num(w.total):'—','Вес, кг'],[w.n?num(w.best):'—','Рекорд, кг']]);
+}
+function history(){
+ const items=sessions.filter(s=>s.end);
+ return items.length?label('Завершённые сессии')+items.map(s=>'<div class="card row"><div><h3>'+title(s)+'</h3><div class="mut">'+date(s.start)+' · '+duration(s.end-s.start)+' · улов '+analyse(s).fish.length+'</div></div>'+btn('view','Итоги','',s.id)+'</div>').join(''):'';
+}
+function home(){
+ const s=current();
+ if(!s)return '<div class="cp-tools"><h1>Карпфишинг</h1>'+btn('kits','Мои снасти')+'</div><div class="lake">'+art+'<div class="intro"><div class="tag">КАРПФИШИНГ</div><h2>Новая сессия</h2><p>Три удилища на старте. Можно добавить ещё.</p></div>'+btn('new','＋ Начать сессию','primary wide')+'</div>'+
+ (sessions.length?history():'<div class="card"><h3>На водоёме</h3><p class="mut details">Отмечайте забросы на каждом удилище, записывайте закорм и поклёвки. После сессии можно сравнить насадки по времени в воде.</p></div>');
+ const m=analyse(s),live=!s.end;
+ let h='<div class="cp-top"><h2>'+(live?'Карповая сессия':'Итоги сессии')+'</h2>'+btn(live?'end':'home',live?'Завершить':'Назад','plain')+'</div><div class="lake" style="margin-top:12px"><div class="tag">'+(live?'● НА ВОДЕ':'ЗАВЕРШЕНА')+' · '+date(s.start)+' · '+time(s.start)+'</div><h2>'+title(s)+'</h2><div class="clock">'+(live?timer(s.start):duration(s.end-s.start))+'</div>'+overview(m.fish)+'</div>';
+ if(live)h+='<div class="actions">'+btn('feed','＋ Закорм')+btn('weather','Погода')+btn('add','＋ Удилище')+'</div>';
+ h+='<div class="mut details">Закорм · '+num(m.feeds.reduce((n,e)=>n+e.kg,0))+' кг · Поклёвки '+m.bites.length+' · Сходы '+m.bites.filter(e=>e.kind==='lost').length+'</div>';
+ if(live){
+ h+='<div class="cp-tools">'+label('В воде '+m.running.filter(Boolean).length+' из '+s.rods.length)+btn('kits','Мои снасти','plain')+'</div>';
+ h+=s.rods.map((r,i)=>{
+  const x=m.running[i],n=m.fish.filter(e=>e.rod===i).length;
+  return '<div class="card"><div class="row"><div><span class="rodnum">'+(i+1)+'</span><b>'+esc(x?x.setup.name:r.name)+'</b></div><span class="status">'+(x?'● '+timer(x.time):'На берегу')+'</span></div><div class="mut details">'+(descriptor(x?x.setup:r)||'Настройте насадку при забросе')+'</div>'+(x&&JSON.stringify(r)!==JSON.stringify(x.setup)?'<p class="cp-rowhint">После перезаброса · '+esc(r.name)+' · '+descriptor(r)+'</p>':'')+'<div class="actions">'+(x?btn('bite','Поклёвка','primary',i):'')+btn('cast',x?'Перезаброс':'Забросить',x?'':'primary',i)+'</div><div class="row"><span class="mut">Поймано · '+n+'</span>'+btn('edit','Настроить','plain',i)+(x?btn('stop','Вымотать','plain',i):i>0&&i===s.rods.length-1&&!s.events.some(e=>e.rod===i)?btn('removeRod','Убрать','plain',i):'')+'</div></div>';
+ }).join('');
+ }else h+=report([s]);
+ h+=label('Журнал сессии');
+ h+='<div class="card">'+(s.events.length?s.events.map((e,i)=>({...e,i})).sort((a,b)=>a.time-b.time||a.i-b.i).map(e=>'<div class="row"><div><b>'+esc(e.kind==='fish'?e.species+(e.weight?' · '+num(e.weight)+' кг':''):types[e.kind])+'</b><div class="mut">'+(e.kind==='feed'?esc(e.mix)+' · '+num(e.kg)+' кг':'№'+(e.rod+1)+' · '+descriptor(e.setup||{}))+(e.note?' · '+esc(e.note):'')+'</div>'+(e.kind==='cast'&&e.setup?.gear?'<details class="mut"><summary>Состав снасти</summary>'+kitInfo(e.setup.gear)+'</details>':'')+'</div><div class="stamp">' +date(e.time).slice(0,6)+' '+time(e.time)+(e.kind==='fish'?'<br>'+btn('correct','Изменить','plain',e.i):'')+'</div></div>').reverse().join(''):'<p class="mut">Здесь появятся забросы, закорм и поклёвки.</p>')+'</div>';
+ if(s.events.length&&live)h+=btn('undo','Отменить запись · '+types[s.events[s.events.length-1].kind],'wide');
+ if(live)h+=history();
+ else h+=btn('delete','Удалить сессию','wide danger');
+ return h;
+}
+function ranking(spans,by,title){
+ const rows=breakdown(spans,by);
+ if(!rows.length)return '';
+ const high=Math.max(1,rows[0].n);
+ return '<details class="card cp-rank" '+(['gear','bait','position'].includes(by)?'open':'')+'><summary>'+title+'</summary>'+
+ rows.map(r=>'<div class="cp-result"><b>'+esc(r.title)+'</b><p class="mut">Забросы '+r.casts+' · Поклёвки '+r.b+' · Улов '+r.n+
+  '</p><p class="status">'+duration(r.ms)+' в воде'+(r.ms>=60000?' · '+num(r.n*HOUR/r.ms)+' рыб/ч':' · менее минуты')+'</p>'+
+  '<div class="line"><i style="width:'+100*r.n/high+'%"></i></div></div>').join('')+'</details>';
+}
+function report(list,m=summary(list),single=true){
+ const {fish,bites,spans,weights:w,waits}=m;
+ const night=fish.filter(e=>{const h=new Date(e.time).getHours();return h>=22||h<6}).length;
+ const species=new Map();
+ for(const e of fish)species.set(e.species,(species.get(e.species)||0)+1);
+ const success=m.n?Math.round(100*m.wins/m.n)+'%':'—';
+ const rate=(t,n)=>t>=60000?num(n):'—';
+ return (m.excluded?'<p role="alert">Пропущено сессий с ошибками: '+m.excluded+'</p>':'')+
+ grid([[bites.length,'Поклёвки'],[bites.filter(e=>e.kind==='lost').length,'Сходы'],[bites.filter(e=>e.kind==='miss').length,'Пустые'],
+ [m.real==null?'—':Math.round(m.real*100)+'%','Реализация'],[w.n?num(w.total/w.n):'—','Среднее, кг'],[rate(m.ms,m.perDay),'Рыб/сутки']])+
+ '<div class="card"><h3>Время и результат</h3>'+
+ '<div class="cp-kv"><span>Время сессий</span><b>'+duration(m.ms)+'</b></div>'+
+ '<div class="cp-kv"><span>Удилища в воде суммарно</span><b>'+duration(m.effort)+'</b></div>'+
+ '<div class="cp-kv"><span>Рыб на удилище-час</span><b>'+rate(m.effort,m.perHour)+'</b></div>'+
+ '<div class="cp-kv"><span>Сессии с уловом</span><b>'+m.wins+' / '+m.n+' · '+success+'</b></div>'+
+ '<div class="cp-kv"><span>До первой поклёвки</span><b>'+(waits.length?duration(m.wait):'—')+'</b></div>'+
+ '<p class="mut">Среднее по забросам с поклёвкой · '+waits.length+' из '+spans.length+'. Время в формате ч:мин. Пустые забросы входят в удилище-часы.</p></div>'+
+ '<div class="card"><h3>Состав улова</h3>'+[...species].sort((a,b)=>b[1]-a[1]).map(([k,n])=>'<div class="cp-kv"><span>'+esc(k)+'</span><b>'+n+'</b></div>').join('')+
+ '<div class="mut details">Взвешено '+w.n+' из '+fish.length+' · Днём '+(fish.length-night)+' · Ночью (22–06) '+night+'<br>Закорм '+num(m.kg)+' кг · внесений '+m.feeds.length+'</div></div>'+
+ '<p class="mut">Полосы показывают количество рыб. На коротких сессиях пересчёт на сутки и на час нестабилен. Без замера хотя бы одной минуты скорость не выводится.</p>'+
+ (single?ranking(spans,'position','По позициям'):'')+
+ ranking(spans,'gear','По комплектам')+ranking(spans,'bait','По насадкам')+ranking(spans,'rig','По монтажам')+
+ ranking(spans,'distance','По дистанции')+ranking(spans,'depth','По глубине');
+}
+const filters={place:'',from:'',to:''};
+function localDay(t){
+ const d=new Date(t);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function stats(){
+ const closed=sessions.filter(s=>s.end);
+ const places=[...new Set(closed.map(s=>s.place))];
+ const list=closed.filter(s=>(!filters.place||filters.place===s.place)&&(!filters.from||localDay(s.start)>=filters.from)&&(!filters.to||localDay(s.start)<=filters.to));
+ const m=summary(list);
+ return '<h1>Статистика</h1><details id="cp-filter" class="card cp-form" '+(Object.values(filters).some(Boolean)?'open':'')+'><summary>Водоём и даты сессий</summary>'+
+ '<label>Водоём<select class="input" name="place"><option value="">Все водоёмы</option>'+places.map(p=>'<option '+(p===filters.place?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label>'+
+ pair(field('from','С',filters.from,'type="date"'),field('to','По',filters.to,'type="date"'))+btn('clearFilters','Сбросить','wide')+'</details>'+
+ label('Карпфишинг · завершено сессий '+m.n)+(list.length?overview(m.fish)+report(list,m,false):'<div class="card">'+(closed.length?'За этот период и по этим условиям нет завершённых сессий.':'После завершения первой сессии здесь появятся итоги и сравнение насадок.')+'</div>');
+}
+
+function best(){
+ const items=[],winners=new Map();
+ sessions.forEach(s=>analyse(s).fish.forEach(e=>{if(e.weight)items.push({...e,s})}));
+ items.sort((a,b)=>b.weight-a.weight);
+ items.forEach(e=>{if(!winners.has(e.species))winners.set(e.species,e)});
+ return '<h1>Трофеи</h1><p class="mut" style="margin-bottom:12px">Все сессии, включая текущую. Учитывается только взвешенная рыба.</p><div class="lake">'+art+'<div class="intro"><div class="tag">КАРПФИШИНГ</div><h2>'+(items.length?num(items[0].weight)+' кг':'Рекорды')+'</h2><p>'+(items.length?esc(items[0].species):'Укажите вес при записи улова')+'</p></div></div>'+
+ (items.length?label('Вес от порога · накопительно')+grid([5,10,15,20].map(n=>[items.filter(e=>e.weight>=n).length,n+'+ кг']))+label('Рекорды по видам')+
+ [...winners.values()].map(e=>'<div class="card row"><div><h3>'+esc(e.species)+' · '+num(e.weight)+' кг</h3><p class="mut">'+title(e.s)+' · '+date(e.time)+'<br>'+descriptor(e.setup)+'</p></div>'+btn('view','Сессия','',e.s.id)+'</div>').join(''):'');
+}
+function render(){
+ const k=app.state.activeTab;if(!mode||!keys.includes(k))return;
+ $('nav-title').textContent=names[k];
+ $(k).innerHTML=blocked?'Закройте другие вкладки дневника для обновления базы.':ready?k==='carpGear'?gearPage():(k==='carp'?home():k==='carpStats'?stats():best()):'<p>Открываю дневник…</p>';
+ if(k==='carpStats'&&$('cp-filter'))$('cp-filter').onchange=e=>{
+  filters[e.target.name]=e.target.value;
+  if(filters.from&&filters.to&&filters.from>filters.to)[filters.from,filters.to]=[filters.to,filters.from];
+  render();
+ };
+}
+const field=(key,name,val='',attr='')=>'<label>'+name+'<input autocomplete="off" class="input" name="'+key+'" value="'+esc(val??'')+'" maxlength="90" '+attr+'></label>';
+const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
+const number=(key,name,val='',required=false)=>field(key,name,val,'inputmode="decimal" '+(required?'required':''));
+function decimal(v){
+ if(!v.trim())return null;
+ const n=Number(v.replace(',','.'));
+ if(!/^\d+([.,]\d+)?$/.test(v.trim())||!Number.isFinite(n)||n<=0)throw Error('Введите положительное число');
+ return n;
+}
+function form(title,body,save,fn){
+ $('cp-back').onclick=()=>app.closeModal('cp-modal');
+ $('cp-title').textContent=title;$('cp-fields').innerHTML=body+'<p role="alert" id="cp-error" style="color:var(--danger-text)"></p>';
+ $('cp-save').textContent=save;
+ $('cp-form').onsubmit=e=>{
+  e.preventDefault();if(busy)return;
+  try{fn(Object.fromEntries(new FormData(e.target)))}catch(err){$('cp-error').textContent=err.message;$('cp-fields').scrollTop=$('cp-fields').scrollHeight}
+ };
+ app.openModal('cp-modal');
+ $('cp-fields').scrollTop=0;
+}
+$('cp-back').onclick=()=>app.closeModal('cp-modal');
+$('cp-modal').onclick=e=>{if(e.target===$('cp-modal'))app.closeModal('cp-modal')};
+let gearReturn='carp',showArchived=false;
+function openKits(from){
+ gearReturn=from;showArchived=false;app.switchTab('carpGear');render();
+}
+function kitLine(k){
+ return [k.rodBrand,k.rodModel,k.length?k.length+' ft':'',k.test?k.test+' lb':''].filter(Boolean).join(' ');
+}
+function kitInfo(k){
+ if(!k)return '';
+ const parts=[kitLine(k),[k.reelBrand,k.reelModel,k.reelSize].filter(Boolean).join(' '),
+  [k.line,k.diameter?k.diameter+' мм':''].filter(Boolean).join(' '),k.leader,k.hook?'Крючок №'+k.hook:'',k.weight?k.weight+' г':'',k.note];
+ return parts.filter(Boolean).map(esc).join(' · ');
+}
+function gearPage(){
+ const rows=kits.filter(k=>!!k.archived===showArchived);
+ const metrics=breakdown(summary(sessions).spans,'gear');
+ return '<div class="cp-top"><h2>Мои снасти</h2>'+btn('backGear','Назад','plain')+'</div>'+
+ '<p class="mut">Карповые комплекты сохраняются для следующих сессий. Для двух одинаковых удилищ создайте две копии.</p>'+
+ btn('kitNew','＋ Новый комплект','wide primary')+
+ (kits.some(k=>k.archived)?btn('archiveList',showArchived?'Действующие комплекты':'Архив комплектов','wide'):'')+
+ (rows.length?rows.map(k=>{
+  const r=metrics.find(x=>x.key==='kit:'+k.id);
+  return '<div class="card"><h3>'+esc(k.name)+'</h3><div class="mut details">'+kitInfo(k)+'</div>'+
+   '<p class="status details">'+(r?'Сессии · '+r.sessions.size+'　Улов · '+r.n+'　В воде · '+duration(r.ms):'Нет завершённых забросов в итогах')+'</p>'+
+   '<div class="actions">'+btn('kitEdit','Изменить','',k.id)+btn('kitCopy','Копия','',k.id)+btn('kitArchive',k.archived?'Вернуть':'В архив','',k.id)+'</div></div>';
+ }).join(''):'<div class="card"><h3>Соберите первый комплект</h3><p class="mut details">Укажите удилище, катушку и леску. Затем выберите комплект в настройках удилища или при забросе.</p></div>');
+}
+async function saveKit(k,done){
+ if(busy)return;busy=true;
+ try{
+  await write([],[k]);app.haptic(10);
+  if(done)done(kits.find(item=>item.id===k.id));else{if(!k.archived)showArchived=false;app.closeModal('cp-modal');render()}
+ }catch(e){app.toast('Комплект не сохранён. Проверьте данные и повторите.',{icon:'warning'})}
+ finally{busy=false}
+}
+function kitForm(k={},done,cancel){
+ const f=(key,title,placeholder='')=>field(key,title,k[key]||'','placeholder="'+esc(placeholder)+'"');
+ form(k.id?'Изменить комплект':'Новый комплект',
+  field('name','Название комплекта',k.name||'','required placeholder="Например, Карп 1"')+
+  '<h3>Удилище</h3>'+pair(f('rodBrand','Марка','Daiwa'),f('rodModel','Модель','Black Widow'))+
+  pair(number('length','Длина, ft',k.length),number('test','Тест, lb',k.test))+
+  '<h3>Катушка</h3>'+pair(f('reelBrand','Марка','Shimano'),f('reelModel','Модель','Ultegra'))+f('reelSize','Размер','14000')+
+  '<h3>Леска и оснастка</h3>'+f('line','Тип и модель лески','Моно, плетёнка…')+
+  pair(number('diameter','Диаметр, мм',k.diameter),f('leader','Шок-лидер'))+
+  pair(f('hook','Крючок №'),number('weight','Грузило, г',k.weight))+f('note','Примечание'),
+  'Сохранить комплект',v=>{
+   for(const key of kitKeys)v[key]=(v[key]||'').trim();
+   if(!v.name)throw Error('Введите название');
+   if(kits.some(item=>item.id!==k.id&&item.name.toLowerCase()===v.name.toLowerCase()))throw Error('Имя уже занято. Добавьте номер комплекта.');
+   for(const key of ['length','test','diameter','weight'])if(v[key])v[key]=String(decimal(v[key]));
+   saveKit({...k,...v,id:k.id||uid()},done);
+  });
+ if(cancel)$('cp-back').onclick=cancel;
+}
+function picker(s,i,r){
+ const lines=analyse(s).running;
+ const existing=kits.filter(k=>!k.archived||k.id===r.gear?.id);
+ if(r.gear&&!existing.some(k=>k.id===r.gear.id))existing.push(r.gear);
+ return '<label>Комплект снастей<select class="input" name="kitId"><option value="">Без комплекта</option>'+
+  existing.map(k=>{
+   const used=lines.findIndex((x,j)=>j!==i&&x?.setup.gear?.id===k.id);
+   return '<option value="'+k.id+'"'+(k.id===r.gear?.id?' selected':'')+'>'+esc(k.name)+(used>=0?' · в воде №'+(used+1):'')+(k.archived?' · архив':'')+'</option>';
+  }).join('')+'</select></label><div class="mut" id="kit-detail"></div><button type="button" id="new-inline">＋ Новый комплект</button>';
+}
+function attachPicker(s,i,r,cast){
+ const select=$('cp-form').elements.kitId;
+ select.onchange=()=>$('kit-detail').innerHTML=kitInfo(kits.find(k=>k.id===select.value)|| (r.gear?.id===select.value?r.gear:null));
+ select.onchange();
+ $('new-inline').onclick=()=>{
+  const draft=Object.fromEntries(new FormData($('cp-form')));
+  const resume=gear=>setup(s,i,cast,{...draft,gear});
+  kitForm({},resume,()=>resume(kits.find(k=>k.id===draft.kitId)||(draft.kitId?r.gear:null)));
+ };
+}
+function gearActions(a,id){
+ const k=kits.find(item=>item.id===id);
+ if(a==='kits')openKits('carp');
+ else if(a==='backGear')app.switchTab(gearReturn);
+ else if(a==='kitNew')kitForm();
+ else if(a==='archiveList'){showArchived=!showArchived;render()}
+ else if(a==='kitEdit'&&k)kitForm(k);
+ else if(a==='kitCopy'&&k)kitForm({...k,id:null,rev:0,archived:false,name:k.name+' · копия'});
+ else if(a==='kitArchive'&&k){
+  if(k.archived)saveKit({...k,archived:false});
+  else if(active()&&analyse(active()).running.some(x=>x?.setup.gear?.id===id))app.toast('Сначала вымотайте удилище с этим комплектом.');
+  else app.confirmSheet('Переместить комплект в архив? История забросов сохранится.','В архив',()=>saveKit({...k,archived:true}));
+ }else return false;
+ return true;
+}
+
+const rod=i=>({name:'Удилище '+(i+1),bait:'',flavour:'',size:'',rig:'',distance:'',depth:''});
+function start(){
+ const places=[...new Set(app.state.places.map(p=>p.name).concat(sessions.map(s=>s.place)))];
+ form('Новая сессия',field('place','Водоём','','required list="cp-places" placeholder="Название водоёма"')+
+ '<datalist id="cp-places">'+places.map(p=>'<option value="'+esc(p)+'"></option>').join('')+'</datalist>'+
+ field('sector','Сектор или точка','','placeholder="Например, сектор 7"')+
+ field('count','Удилища',3,'type="number" min="1" max="30" required')+
+ '<small>Сессию начнём сейчас. Для каждого удилища отметьте первый заброс отдельно.</small>','Начать сессию',v=>{
+ if(!v.place.trim())throw Error('Укажите водоём');
+ commit({id:uid(),place:v.place.trim(),sector:v.sector.trim(),start:Date.now(),end:null,rods:Array.from({length:+v.count},(_,i)=>rod(i)),events:[]});
+ });
+}
+function setup(s,i,cast,draft){
+ const r=draft||s.rods[i]||rod(i),running=analyse(s).running[i];
+ form(!s.rods[i]?'Добавить удилище':cast?(running?'Перезаброс':'Заброс')+' №'+(i+1):'Настройки удилища',
+ field('name','Название',r.name,'required')+picker(s,i,r)+field('bait','Насадка',r.bait,'list="cp-baits" placeholder="Бойл, Pop-up, кукуруза…" '+(cast?'required':''))+
+ '<datalist id="cp-baits"><option>Бойл</option><option>Pop-up</option><option>Снеговик</option><option>Кукуруза</option><option>Пеллетс</option><option>Вафтерс</option></datalist>'+
+ pair(field('flavour','Аромат',r.flavour),number('size','Диаметр, мм',r.size))+
+ field('rig','Монтаж',r.rig,'placeholder="Например, Ronnie Rig"')+
+ pair(number('distance','Дистанция, м',r.distance),number('depth','Глубина, м',r.depth))+
+ (running&&!cast?'<small>Изменения комплекта, насадки и точки вступят в силу при следующем забросе.</small>':''),
+ cast?'Забросить сейчас':'Сохранить',v=>{
+ if(!v.name.trim()||cast&&!v.bait.trim())throw Error('Заполните название и насадку');
+ for(const k of ['depth','size','distance'])v[k]=decimal(v[k])||'';
+ for(const k of ['name','flavour','bait','rig'])v[k]=v[k].trim();
+ const kit=kits.find(item=>item.id===v.kitId);
+ if(v.kitId&&(!kit||kit.archived))throw Error('Выберите действующий комплект или снимите привязку.');
+ if(kit&&cast){
+  const used=analyse(s).running.findIndex((x,j)=>j!==i&&x?.setup.gear?.id===kit.id);
+  if(used>=0)throw Error('Комплект в воде на позиции №'+(used+1)+'. Сначала вымотайте его.');
+ }
+ if(kit)v.gear=clone(kit);
+ delete v.kitId;
+ s.rods[i]=v;if(cast)s.events.push({kind:'cast',time:Date.now(),rod:i,setup:clone(v)});commit(s);
+ });
+ attachPicker(s,i,r,cast);
+}
+function bite(s,i){
+ const x=analyse(s).running[i];if(!x)return;
+ const at=Date.now();
+ form('Поклёвка · №'+(i+1),'<small>'+descriptor(x.setup)+'</small><div class="choices">'+['Улов','Сход','Пустая'].map((l,k)=>'<button type="button" aria-pressed="'+(!k)+'" data-outcome="'+['fish','lost','miss'][k]+'">'+l+'</button>').join('')+'</div>'+
+ '<div id="cp-fish"><label>Вид рыбы<select class="input" name="species">'+['Карп','Амур','Сазан','Осётр','Другой вид'].map(l=>'<option>'+l+'</option>').join('')+'</select></label>'+
+ '<div id="cp-other" hidden>'+field('other','Укажите вид')+'</div>'+number('weight','Вес, кг · необязательно')+'</div>'+
+ field('note','Заметка')+'<small>После улова или схода сделайте новый заброс. При пустой поклёвке таймер продолжится.</small>','Записать',v=>{
+ const kind=$('cp-fields').querySelector('[aria-pressed=true]').dataset.outcome;
+ const entry={kind,time:at,rod:i,setup:x.setup,note:v.note.trim()};
+ if(kind==='fish'){
+  entry.species=v.species==='Другой вид'?v.other.trim():v.species;
+  if(!entry.species)throw Error('Введите вид рыбы');
+  entry.weight=decimal(v.weight)||0;
+ }
+ s.events.push(entry);commit(s);
+ });
+ $('cp-form').elements.species.onchange=e=>$('cp-other').hidden=e.target.value!=='Другой вид';
+ const buttons=$('cp-fields').querySelectorAll('[data-outcome]');
+ buttons.forEach(b=>b.onclick=()=>{buttons.forEach(q=>q.setAttribute('aria-pressed',String(q===b)));$('cp-fish').hidden=b.dataset.outcome!=='fish'});
+}
+function feed(s){
+ const prev=analyse(s).feeds.slice(-1)[0];
+ const d=new Date();const local=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ form('Закорм',field('mix','Состав',prev?.mix||'','required placeholder="Зерно, бойлы, пеллетс…"')+number('kg','Количество, кг','',true)+field('when','Время закорма',local,'type="datetime-local" required')+field('note','Точка или заметка'),'Записать закорм',v=>{
+ const time=Math.max(s.start,new Date(v.when).getTime());
+ if(!v.mix.trim()||!Number.isFinite(time)||time>Date.now()||new Date(v.when).getTime()<Math.floor(s.start/60000)*60000)throw Error('Проверьте состав и время сессии');
+ s.events.push({kind:'feed',time,mix:v.mix.trim(),kg:decimal(v.kg),note:v.note.trim()});commit(s);
+ });
+}
+function correct(s,i){
+ const e=s.events[i];if(!e||e.kind!=='fish')return;
+ form('Исправить улов',field('species','Вид рыбы',e.species,'required')+number('weight','Вес, кг',e.weight||'')+field('note','Заметка',e.note||'')+
+ '<small>Время и комплект текущего заброса сохраняются.</small>','Сохранить',v=>{
+  if(!v.species.trim())throw Error('Введите вид рыбы');
+  e.species=v.species.trim();e.weight=decimal(v.weight)||0;e.note=v.note.trim();commit(s);
+ });
+}
+keys.forEach(k=>$(k).onclick=e=>{
+ const b=e.target.closest('[data-do]');if(!b||busy)return;
+ const a=b.dataset.do,id=b.dataset.id,i=+id;
+ if(gearActions(a,id))return;
+ if(a==='clearFilters'){Object.keys(filters).forEach(key=>filters[key]='');render();return}
+ if(a==='new')return start();
+ if(a==='view'||a==='home'){
+  selected=a==='view'?id:'';app.switchTab('carp');render();$('tab-carp').scrollTop=0;return;
+ }
+ if(!current())return;const s=clone(current());
+ if(a==='correct')return correct(s,i);
+ if(a==='delete'&&s.end)return app.confirmSheet('Удалить сессию и все её записи?','Удалить',()=>commit(s,true));
+ if(s.end)return;
+ if(a==='feed')feed(s);
+ if(a==='weather'){
+  const p=app.state.places.find(p=>p.name===s.place&&p.lat!=null);
+  (p?Promise.resolve(p):app.getGPS()).then(p=>window.FD_WX.open({lat:p.lat,lon:p.lon,label:p.name||'Моё место'})).catch(()=>app.toast('Не удалось определить место. Выберите точку на карте.'));
+ }
+ if(a==='removeRod'&&s.rods.length>1&&i===s.rods.length-1&&!s.events.some(e=>e.rod===i)){
+  return app.confirmSheet('Убрать последнюю свободную позицию?','Убрать',()=>{s.rods.pop();commit(s)});
+ }
+ if(a==='add')return setup(s,s.rods.length,false);
+ if(a==='edit'||a==='cast')setup(s,i,a==='cast');
+ if(a==='bite')bite(s,i);
+ if(a==='stop'){s.events.push({kind:'stop',time:Date.now(),rod:i});commit(s)}
+ if(a==='undo')app.confirmSheet('Отменить действие «'+types[s.events[s.events.length-1].kind]+'»?','Отменить действие',()=>{s.events.pop();commit(s)});
+ if(a==='end')app.confirmSheet('Завершить сессию и остановить все таймеры?','Завершить',()=>{s.end=Date.now();commit(s)},true);
+});
+window.Carp={settings,render,snapshot,valid,validKit,get enabled(){return mode},get sessions(){return sessions},get kits(){return kits},analyse,summary,breakdown,
+ putMany:async (rows,gear)=>{await write(rows,gear,null,true);render()}};
+
+switchMode(mode,false);
+if(mode)app.switchTab('carp');
+load().catch(()=>{$('carp').textContent='Хранилище недоступно. Откройте настройки.';error()});
+setInterval(()=>{if(mode&&!document.hidden&&app.state.activeTab==='carp')$('carp').querySelectorAll('[data-clock]').forEach(n=>n.textContent=elapsed(Number(n.dataset.clock)))},1000);
+document.addEventListener('visibilitychange',()=>{if(mode&&!document.hidden)load().catch(error)});
 })();
 </script>
 

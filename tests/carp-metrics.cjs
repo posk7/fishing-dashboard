@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('fs');
+const {first,second,event,h,start,a,b}=require('./carp-scenario.cjs');
+const source=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const lib=source.slice(source.indexOf('// Один проход по журналу.'),source.indexOf('function overview(fish)'));
+const {valid,analyse,summary,breakdown}=Function('const date=String,time=String,num=String;'+lib+';return {valid,analyse,summary,breakdown}')();
+const clone=structuredClone;
+let list=[first,second],m=summary(list);
+assert.equal(m.ms,8*h);assert.equal(m.effort,10*h);assert.equal(m.perHour,.2);assert.equal(m.perDay,6);
+assert.equal(m.real,.5);assert.equal(m.wait,1.5*h);assert.equal(m.n,2);assert.equal(m.wins,1);
+assert.deepEqual(m.weights,{n:1,total:10,best:10});assert.equal(m.bites.length,4);assert.equal(m.kg,1.2);
+assert.equal(m.spans.length,6);assert.equal(breakdown(m.spans,'gear').length,3);
+assert.deepEqual(breakdown(m.spans,'bait').map(r=>[r.title,r.ms/h,r.n]),[['Кукуруза',6,1],['Бойл',4,1]]);
+assert.equal(summary([...list,first]).fish.length,2);
+assert.equal(summary([]).real,null);
+assert.equal(summary([second]).perHour,0);
+assert.equal(summary([second]).wait,null);
+assert.equal(summary([second]).weights.n,0);
+assert.equal(analyse(second).running[0],null);
+const test=clone(second);test.end=null;assert.equal(summary([test]).n,0);
+assert.equal(analyse(test,start+25*h).spans[0].ms,h);
+assert.equal(analyse(test,start+25*h).running[0].time,start+24*h);
+for(const e of [event('fish',27,0,{species:'Карп',weight:5}),event('stop',24,1),event('miss',23,0),event('cast',25,0,{setup:{}})]){
+ const x=clone(second);x.events.push(e);assert(!valid(x));
+}
+let x=clone(first);x.events.push(event('fish',5.5,0,{species:'Карп',weight:5}));assert(!valid(x));
+x=clone(first);x.events[0].setup.gear={id:'g',name:'X'};x.events[1].setup.gear={id:'g',name:'X'};assert(!valid(x));
+const large=Array.from({length:5000},(_,i)=>({...first,id:'s'+i}));
+console.time('5000 sessions');const L=summary(large);console.timeEnd('5000 sessions');
+assert.equal(L.fish.length,10000);assert.equal(L.effort,40000*h);
+console.log('PASS',JSON.stringify({sessions:m.n,hours:m.ms/h,effort:m.effort/h,rate:m.perHour,success:m.real,wait:m.wait/h}));
