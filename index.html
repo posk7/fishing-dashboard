@@ -1901,29 +1901,44 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         req.onerror = function () { reject(req.error); };
       });
     }
-    /* Пишем пачкой в одной транзакции и ждём oncomplete — надёжнее в Safari */
-    function dbWrite(store, items, mode) {
+    /* Связанные изменения фиксируются или откатываются вместе. */
+    function writeTogether(groups) {
       return new Promise(function (resolve, reject) {
-        if (!items.length) { resolve(); return; }
-        var tx = db.transaction(store, 'readwrite'), os = tx.objectStore(store);
-        items.forEach(function (it) { if (mode === 'delete') os['delete'](it); else os.put(it); });
-        tx.oncomplete = function () { state.statsCache = null; afterWrite(store); resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+        var stores = Object.keys(groups);
+        var tx = db.transaction(stores, 'readwrite');
+        tx.oncomplete = function () { state.statsCache = null; stores.forEach(afterWrite); resolve(); };
         tx.onabort = function () { reject(tx.error || new Error(T('Транзакция прервана (мало места?)'))); };
+        try {
+          stores.forEach(function (name) {
+            var os = tx.objectStore(name), group = groups[name];
+            group.items.forEach(function (item) {
+              if (group.remove) os['delete'](item); else os.put(item);
+            });
+          });
+        } catch (e) { tx.abort(); reject(e); }
       });
     }
-    /* Новые фото (с полем blob) сначала пишутся в store 'photos', в запись уходит только {id, thumb} */
+    function dbWrite(store, items, mode) {
+      if (!items.length) return Promise.resolve();
+      var groups = {};
+      groups[store] = { items: items, remove: mode === 'delete' };
+      return writeTogether(groups);
+    }
+    function writeRecords(store, records, blobs) {
+      var groups = {};
+      groups[store] = { items: records };
+      if (blobs.length) groups.photos = { items: blobs };
+      return writeTogether(groups);
+    }
     function dbPut(store, obj) {
-      if (obj && obj.photos && obj.photos.some(function (p) { return p && p.blob; })) {
-        return persistPhotos(obj.photos).then(function (ph) { obj.photos = ph; return dbWrite(store, [obj]); });
-      }
-      return dbWrite(store, [obj]);
-    }
-    function persistPhotos(arr) {
-      var pend = arr.filter(function (p) { return p.blob; }).map(function (p) { return { id: p.id, blob: p.blob, createdAt: Date.now() }; });
-      return dbWrite('photos', pend).then(function () {
-        return arr.map(function (p) { return p.full ? { full: p.full, thumb: p.thumb } : { id: p.id, thumb: p.thumb }; });
+      if (!obj.photos || !obj.photos.some(function (p) { return p && p.blob; })) return dbWrite(store, [obj]);
+      var record = copy(obj), blobs = [];
+      record.photos = obj.photos.map(function (p) {
+        if (!p || !p.blob) return p;
+        blobs.push({ id: p.id, blob: p.blob, createdAt: Date.now() });
+        return { id: p.id, thumb: p.thumb };
       });
+      return writeRecords(store, [record], blobs).then(function () { obj.photos = record.photos; });
     }
     function dbDelete(store, ids) { return dbWrite(store, [].concat(ids), 'delete'); }
     function dbGet(store, id) {
@@ -2723,16 +2738,18 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     }
     function deleteTrip(trip) {
       var tc = getTripCatches(trip.id).slice(), saved = copy(trip);
-      dbDelete('catches', tc.map(function (c) { return c.id; }))
-        .then(function () { return dbDelete('trips', trip.id); })
+      writeTogether({
+        catches: { items: tc.map(function (c) { return c.id; }), remove: true },
+        trips: { items: [trip.id], remove: true }
+      })
         .then(reloadAllData).then(function () {
           haptic(20);
           if (state.selectedTripId === trip.id) closeTripDetail(true);
           if (state.liveTripId === trip.id) closeLive();
           renderAll();
           toast(T('Рыбалка удалена'), { icon: 'trash', actions: [{ label: T('Отменить'), fn: function () {
-            if (saved.status === 'active' && getActiveTrip()) { saved.status = 'finished'; if (!saved.endTime) saved.endTime = Date.now(); }
-            dbWrite('trips', [saved]).then(function () { return dbWrite('catches', tc); }).then(reloadAllData)
+            if (saved.status === 'active' && getActiveTrip()) { saved.status = 'finished'; saved.endTime = Date.now(); }
+            writeTogether({ trips: { items: [saved] }, catches: { items: tc } }).then(reloadAllData)
               .then(function () { renderAll(); toast(T('Рыбалка восстановлена'), { icon: 'undo' }); }).catch(onDbError);
           } }] });
         }).catch(onDbError);
@@ -2757,7 +2774,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     function openFilters() {
       state.fdraft = copy(state.filters);
       renderFilterBody();
-
       openModal('filter-modal');
     }
     function fchipsHtml(key, options) {
@@ -2875,7 +2891,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       actionSheet((T('Завершить рыбалку? На воде') + ' ') + formatDuration(trip.startTime, Date.now()) + ', ' + n + ' ' + plural(n, F_FISH) + '.', [{ label: T('Завершить рыбалку'), fn: function () {
         var prev = copy(trip), upd = copy(trip);
         upd.status = 'finished';
-        if (!upd.endTime || upd.endTime < upd.startTime) upd.endTime = Date.now();
+        upd.endTime = Date.now();
         dbPut('trips', upd).then(reloadAllData).then(function () {
           haptic([20, 60, 20]);
           if (state.liveTripId) closeLive();
@@ -3137,7 +3153,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       renderSpeciesTiles();
       renderThumbs('c-thumbs', state.catchFormPhotos);
       setDisc('c-more-wrap', 'c-more', !!(ex && ((ex.photos && ex.photos.length) || ex.note)));
-
       openModal('catch-modal');
     }
     function stepWeight(d) {
@@ -3312,7 +3327,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       $('p-name').classList.remove('invalid');
       $('p-note').value = ex ? (ex.note || '') : '';
       renderPlaceForm();
-
       openModal('place-modal');
     }
     function renderPlaceForm() {
@@ -3380,7 +3394,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     function openPlacesList() {
       pl.pick = null;
       renderPlacesList();
-
       openModal('places-modal');
     }
     function placeRowHtml(p, st) {
@@ -3472,7 +3485,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       state.rigs.forEach(function (r) { used[placeKey(r.name)] = 1; });
       var ideas = ex ? [] : RIG_NAME_IDEAS.filter(function (n) { return !used[placeKey(n)]; });
       $('r-name-sug').innerHTML = ideas.map(function (n) { return '<button type="button" class="sug" data-idea="' + esc(n) + '"><span>' + esc(n) + '</span></button>'; }).join('');
-
       openModal('rig-modal');
     }
     function saveRig() {
@@ -3526,7 +3538,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         var a = getActiveTrip();
         if (a) {
           confirmSheet(T('Уже идёт рыбалка «') + (a.location || T('Без локации')) + T('». Завершить её и начать новую?'), T('Завершить и начать новую'), function () {
-            var o = copy(a); o.status = 'finished'; if (!o.endTime) o.endTime = Date.now();
+            var o = copy(a); o.status = 'finished'; o.endTime = Date.now();
             dbPut('trips', o).then(reloadAllData).then(function () { renderAll(); setTimeout(function () { openTripModalRaw(null); }, 380); }).catch(onDbError);
           }, true);
           return;
@@ -3571,7 +3583,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       renderThumbs('t-thumbs', state.tripFormPhotos);
       setDisc('t-more-wrap', 't-more', !!(ex && (ex.endTime || ex.note || (ex.photos && ex.photos.length))));
       updateTripSaveLabel();
-
       openModal('trip-modal');
     }
     function saveTripFromModal() {
@@ -3595,7 +3606,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       obj.startRigId = rg.rigId; obj.startRigName = rg.rigName;
       obj.startLureType = tk.lureType; obj.startColorCategory = tk.colorCategory; obj.startColor = tk.color; obj.startModel = tk.model;
       obj.photos = state.tripFormPhotos.slice(); obj.note = $('t-note').value.trim(); obj.status = status;
-      if (ex && status === 'active' && end) { obj.endTime = null; }
       dbPut('trips', obj).then(reloadAllData).then(function () {
         closeModal('trip-modal');
         haptic(ex ? 15 : [20, 50, 20]);
@@ -3621,7 +3631,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var tk = currentTackle(trip);
       lureTackle.set(tk, true);
       lureRig.set(tk.rigId, tk.rigName);
-
       openModal('lure-modal');
     }
     function saveLure() {
@@ -3769,7 +3778,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         var other = getActiveTrip();
         var go = function () {
           var ops = [];
-          if (other) { var o = copy(other); o.status = 'finished'; if (!o.endTime) o.endTime = Date.now(); ops.push(dbPut('trips', o)); }
+          if (other) { var o = copy(other); o.status = 'finished'; o.endTime = Date.now(); ops.push(dbPut('trips', o)); }
           var upd = copy(trip); upd.status = 'active'; upd.endTime = null;
           ops.push(dbPut('trips', upd));
           Promise.all(ops).then(reloadAllData).then(function () { renderAll(); openLive(trip.id); }).catch(onDbError);
@@ -3868,7 +3877,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         ctx.fillStyle = '#F2F6FA'; ctx.font = '800 76px -apple-system, sans-serif';
         ctx.fillText(fitText(ctx, trip.location || T('Без локации'), W - 160), 80, 300);
 
-        var dur = trip.endTime && trip.endTime > trip.startTime ? trip.endTime - trip.startTime : (trip.status === 'active' ? Date.now() - trip.startTime : 0);
+        var dur = trip.status !== 'active' && trip.endTime && trip.endTime > trip.startTime ? trip.endTime - trip.startTime : (trip.status === 'active' ? Date.now() - trip.startTime : 0);
         var cells = [[String(tc.length), plural(tc.length, F_FISH)], [fmt1(sumW(tc)), T('кг')], [dur ? formatHM(dur) : '—', T('часов')]];
         cells.forEach(function (cell, i) {
           var cx = 80 + i * 314;
@@ -4087,7 +4096,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       cs.sort(function (a, b) { return (b.time || 0) - (a.time || 0); });
       var withCatch = trips.filter(function (t) { return getTripCatches(t.id).length; }).length;
       var pct = Math.round(withCatch / trips.length * 100), total = sumW(cs), mf = maxFish(cs);
-      var hours = trips.reduce(function (sum, t) { return sum + (t.endTime && t.endTime > t.startTime ? (t.endTime - t.startTime) / 3600000 : 0); }, 0);
+      var hours = trips.reduce(function (sum, t) { return sum + (t.status !== 'active' && t.endTime && t.endTime > t.startTime ? (t.endTime - t.startTime) / 3600000 : 0); }, 0);
       var html = '';
 
       /* Кольцо успешности */
@@ -4386,7 +4395,8 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       return Promise.all(photos.map(function (p) {
         if (!p.id || p.full) return p;
         return dbGet('photos', p.id).then(function (r) {
-          return r && r.blob ? readBlob(r.blob, 'readAsDataURL').then(function (u) { return { id: p.id, thumb: p.thumb, full: u }; }) : p;
+          if (!r || !r.blob) throw new Error('Missing photo');
+          return readBlob(r.blob, 'readAsDataURL').then(function (u) { return { id: p.id, thumb: p.thumb, full: u }; });
         });
       })).then(function (ph) {
         var o = copy(rec);
@@ -4398,8 +4408,8 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var trophiesApi = window.FD_TROPHIES;
       var trophiesP = trophiesApi && trophiesApi.all ? trophiesApi.all() : Promise.resolve([]);
       var spotsP = window.FD_SPOTS ? window.FD_SPOTS.all() : Promise.resolve([]);
-      Promise.all([dbGetAll('places'), dbGetAll('lures'), dbGetAll('rigs'), trophiesP, spotsP]).then(function (r) {
-        if (!state.trips.length && !state.rigs.length && !r[3].length) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
+      return Promise.all([dbGetAll('places'), dbGetAll('lures'), dbGetAll('rigs'), trophiesP, spotsP]).then(function (r) {
+        if (!state.trips.length && !state.catches.length && !r.some(function (items) { return items.length; })) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
         var sections = [['trips', state.trips], ['catches', state.catches], ['places', r[0]], ['lures', r[1]], ['rigs', r[2]], ['trophies', r[3]], ['spots', r[4] || []]];
         var parts = [new Blob(['{"app":"FishingDiary","version":3,"format":"chunked","exportedAt":' + Date.now() + ',\n'])];
         var total = sections.reduce(function (s, x) { return s + x[1].length; }, 0), done = 0, chain = Promise.resolve();
@@ -4455,12 +4465,27 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       return step();
     }
     function eachChunkedRecord(file, cb) {
-      var section = null;
+      var section = null, structure = [];
       return readLines(file, function (ln) {
         var t = ln.trim(), m = /^"(\w+)":\[$/.exec(t);
-        if (m) { section = m[1]; return; }
-        if (t.charAt(0) === ']') { section = null; return; }
-        if (section && t.charAt(0) === '{') return cb(section, t);
+        if (section && t.charAt(0) === '{') {
+          var rec = JSON.parse(t.replace(/,$/, ''));
+          if (!rec || !rec.id || (section === 'catches' && !rec.tripId) ||
+              (section === 'spots' && rec.lat == null) || (section === 'trophies' && !rec.species) ||
+              (rec.photos && !Array.isArray(rec.photos))) throw new Error('json');
+          structure.push(t.slice(-1) === ',' ? '0,' : '0');
+          return cb(section, rec);
+        }
+        if (section && t && t.charAt(0) !== ']') throw new Error('json');
+        if (m) {
+          if (!/^(trips|catches|places|lures|rigs|trophies|spots)$/.test(m[1])) throw new Error('json');
+          section = m[1];
+        }
+        if (t.charAt(0) === ']') section = null;
+        structure.push(t);
+      }).then(function () {
+        /* Проверяем скобки и разделители без хранения фотографий в памяти. */
+        JSON.parse(structure.join('\n'));
       });
     }
     function dataUrlToBlob(u) { return fetch(u).then(function (r) { return r.blob(); }); }
@@ -4473,7 +4498,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
           }
           return p;
         })).then(function (ph) { if (rec.photos) rec.photos = ph; });
-      })).then(function () { return dbWrite('photos', blobs); }).then(function () { return dbWrite(store, recs); });
+      })).then(function () { return writeRecords(store, recs, blobs); });
     }
     function makeImporter() {
       var cur = getActiveTrip(), hasActive = !!cur, batch = {}, OK = { trips: 1, catches: 1, places: 1, lures: 1, rigs: 1, trophies: 1, spots: 1 };
@@ -4502,10 +4527,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
       var counts = {};
       return eachChunkedRecord(file, function (s) { counts[s] = (counts[s] || 0) + 1; }).then(function () {
         return { counts: counts, run: function (imp) {
-          return eachChunkedRecord(file, function (s, line) {
-            var rec; try { rec = JSON.parse(line.replace(/,$/, '')); } catch (e) { return; }
-            return imp.add(s, rec);
-          }).then(imp.finish);
+          return eachChunkedRecord(file, imp.add).then(imp.finish);
         } };
       });
     }
@@ -4527,7 +4549,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
     }
     function importJSONFile(file) {
       readBlob(file.slice(0, 1024), 'readAsText').then(function (head) {
-        return /"format"\s*:\s*"chunked"/.test(head) ? scanChunked(file) : scanLegacy(file);
+        return /"format"\s*:\s*"chunked"/.test(head) ? scanChunked(file)['catch'](function (e) { if (e instanceof SyntaxError) throw new Error('json'); throw e; }) : scanLegacy(file);
       }).then(function (src) {
         var c = src.counts, t = c.trips || 0, f = c.catches || 0, rg = c.rigs || 0, tr = c.trophies || 0;
         if (!t && !f && !c.places && !c.lures && !rg && !tr && !c.spots) { toast(T('В файле нет данных'), { icon: 'warning' }); return; }
@@ -4616,7 +4638,6 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
         state.visibleCount = PAGE_SIZE;
         renderList();
       };
-
       $('f-location').addEventListener('input', function () {
         var v = this.value;
         clearTimeout(searchT);
@@ -5557,7 +5578,6 @@ window.ART = (function () {
     $('sk-note').value = ex ? (ex.note || '') : '';
     $('sk-species-other').value = ex && speciesList().indexOf(ex.species) === -1 ? ex.species : '';
     renderSpecies(); renderPhoto();
-
     if (app()) app().openModal('sk-modal');
   }
   function closeModal() { if (app()) app().closeModal('sk-modal'); }
@@ -5648,7 +5668,7 @@ window.ART = (function () {
   if (appToast && window.MutationObserver) new MutationObserver(function () { if (appToast.classList.contains('show')) later(); }).observe(appToast, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) later(); });
   setTimeout(refresh, 1800);
-  window.FD_TROPHIES = { refresh: refresh, all: manualAll, putMany: putMany, onShow: onShow, onHide: onHide };
+  window.FD_TROPHIES = { refresh: refresh, all: function () { return tx('readonly', function (s) { return s.getAll(); }); }, putMany: putMany, onShow: onShow, onHide: onHide };
 })();
 
 </script>
@@ -6842,7 +6862,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   var spots = [];
   function loadSpots() { return stx('readonly', function (s) { return s.getAll(); }).then(function (r) { spots = r || []; return spots; }, function () { return spots; }); }
   window.FD_SPOTS = {
-    all: function () { return loadSpots(); },
+    all: function () { return stx('readonly', function (s) { return s.getAll(); }); },
     putMany: function (list) { return stx('readwrite', function (s) { list.forEach(function (o) { if (o && o.id && o.lat != null) s.put(o); }); }).then(loadSpots); }
   };
   var KINDS = [
