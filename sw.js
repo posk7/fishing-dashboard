@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '3.5';
+var VERSION = '3.6';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
@@ -8,7 +8,7 @@ var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
 var MAP_CACHE = 'fd-map-v1', TILE_CACHE = 'fd-tiles-v1', TILE_MAX = 3000;
 var MAP_LIB = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net)\/.*leaflet/;
 var TILES = /^https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com)\//;
-function trimTiles(c) { c.keys().then(function (k) { if (k.length > TILE_MAX) Promise.all(k.slice(0, k.length - TILE_MAX).map(function (r) { return c['delete'](r); })); }); }
+function trimTiles(c) { return c.keys().then(function (k) { if (k.length > TILE_MAX) return Promise.all(k.slice(0, k.length - TILE_MAX).map(function (r) { return c['delete'](r); })); }); }
 
 self.addEventListener('install', function (e) {
   var fresh = function (u) { return new Request(u, { cache: 'reload' }); }; /* мимо HTTP-кэша GitHub Pages */
@@ -29,16 +29,15 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   if (MAP_LIB.test(req.url) || TILES.test(req.url)) {
     var lib = MAP_LIB.test(req.url);
-    e.respondWith(caches.open(lib ? MAP_CACHE : TILE_CACHE).then(function (cache) {
-      return cache.match(req).then(function (hit) {
-        var net = fetch(req).then(function (res) {
-          if (res && (res.ok || res.type === 'opaque')) { cache.put(req, res.clone()); if (!lib) trimTiles(cache); }
-          return res;
-        });
-        if (hit) { if (!lib) net['catch'](function () {}); return hit; } /* тайлы: показываем из кэша, обновляем в фоне */
-        return net;
-      });
-    }));
+    const cacheReady=caches.open(lib?MAP_CACHE:TILE_CACHE).catch(()=>null);
+    const cached=cacheReady.then(c=>c?.match(req)).catch(()=>null);
+    const network=cached.then(hit=>hit&&lib?null:fetch(req));
+    e.waitUntil(Promise.all([cacheReady,network]).then(async ([cache,res])=>{
+      if(!cache||!res||!(res.ok||res.type==='opaque'))return;
+      await cache.put(req,res.clone());
+      if(!lib)await trimTiles(cache);
+    }).catch(()=>{}));
+    e.respondWith(cached.then(hit=>hit||network));
     return;
   }
   if (new URL(req.url).origin !== location.origin) return;
@@ -46,7 +45,7 @@ self.addEventListener('fetch', function (e) {
     return cache.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit; /* cache-first */
       return fetch(req).then(function (res) {
-        if (res && res.ok && req.mode !== 'navigate') cache.put(req, res.clone());
+        /* Core is populated during install only. */
         return res;
       })['catch'](function () { return req.mode === 'navigate' ? cache.match('./index.html') : Response.error(); });
     });

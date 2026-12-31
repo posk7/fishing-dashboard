@@ -913,7 +913,13 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
 .tab-item.active::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--tab-active)}
 /* живой режим: крупный таймер, плотные плитки */
 .live{background:var(--bg)}
-.live-timer{color:var(--text);font-weight:800;letter-spacing:-.02em}
+.live-timer{font-size:min(72px,16vw);font-variant-numeric:tabular-nums}
+.live-timer[data-start]{font-size:min(72px,15vw)}
+.live-timer.long21{font-size:min(64px,11vw)}
+.live-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ls{min-width:0;overflow-wrap:anywhere}.ls-v{font-size:min(30px,6.2vw)}
+.ls-v.js-since{font-size:min(26px,5.3vw)}.ls-v.js-since.long21{font-size:min(21px,4.2vw)}
+.live-head{overflow-wrap:anywhere}.live-timer{color:var(--text);font-weight:800;letter-spacing:-.02em}
 .ls{background:var(--surface);border-radius:14px}
 .ls-v{font-weight:800}
 .dot-live{background:var(--danger)!important}
@@ -1122,6 +1128,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
           <div class="length-row">
             <label for="c-length">Длина, см <span style="font-weight:500;">(необязательно)</span></label>
             <input id="c-length" class="input num" type="text" inputmode="decimal" placeholder="—" autocomplete="off">
+          </div><div class="length-row"><label for="c-depth" id="depth36"></label><input id="c-depth" class="input num" type="text" inputmode="decimal" placeholder="—" autocomplete="off">
           </div>
         </div>
 
@@ -1451,10 +1458,11 @@ document.addEventListener('click',e=>{
 })
 function details(){return '<details class="more17"><summary>'+L('Подробная статистика','Detailed statistics','Детальна статистика')+'</summary>'}
 function party(){
+ UI36.ping("ok")
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return
  for(let j=0;j<36;j++){
  let p=document.createElement('i'),a=j*2.4,v=55+Math.random()*83
- p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:38%;left:'+(j%2?70:30)+'%;width:5px;height:9px;border-radius:2px;background:'+['#ff8728','#ffe688','#a9de7a','#77d8f6','#fff'][j%5]
+ p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:38%;left:'+(j%2?70:30)+'%;width:5px;height:9px;border-radius:2px;background:'+['#ffb32f','#ffe688','#d89b37','#fff0b1','#fff'][j%5]
  document.body.append(p)
  p.animate(Array.from({length:13},(_,k)=>{let u=k/12;return {transform:'translate('+Math.cos(a)*u*v+'px,'+(u*(Math.sin(a)*v-155)+300*u*u)+'px) rotate('+u*j*26+'deg)',opacity:Math.min(1,3-3*u)}}),{duration:930+Math.random()*260}).onfinish=()=>p.remove()
  }
@@ -1508,13 +1516,13 @@ function csv(rows,fishOnly){
  let head=[L('Режим','Mode','Режим'),L('Начало','Start','Початок'),L('Конец','End','Кінець'),T('Водоём')]
  let cols=fishOnly?L('Время улова;Вид;Вес, кг;Длина, см;Комплект;Удилище;Катушка;Леска;Приманка;Цвет;Модель;№ удилища;Заметка','Catch time;Species;Weight kg;Length cm;Setup;Rod;Reel;Line;Bait;Colour;Model;Rod no.;Notes','Час вилову;Вид;Вага, кг;Довжина, см;Комплект;Вудилище;Котушка;Волосінь;Приманка;Колір;Модель;№ вудилища;Нотатка'):
  L('Часы;Поймано;С уловом (1/0);Взвешено;Вес, кг;Рекорд, кг;Рыб/ч;Виды;Комплекты;Способ;Поклёвки;Удилище-часы;Закорм, кг;Заметка','Hours;Caught;Success (1/0);Weighed;Weight kg;Best kg;Fish/hour;Species;Setups;Method;Bites;Rod hours;Feed kg;Notes','Години;Спіймано;З уловом (1/0);Зважено;Вага, кг;Рекорд, кг;Риб/год;Види;Комплекти;Спосіб;Клювання;Вудилище-години;Прикорм, кг;Нотатка')
- let lines=[head.concat(cols.split(';'))]
+ let lines=[head.concat(cols.split(';'),fishOnly?[T('Глубина, м')]:[])]
  for(let r of rows){
  let base=[mode(r.c),date(r.t),date(r.end),r.p],fs=r.fish,h=r.end>r.t?(r.end-r.t)/36e5:null,w=fs.filter(f=>f.weight>0)
  if(fishOnly){
  for(let f of fs){
  let g=f.setup?.gear||f.rigSnapshot||FD_APP.state.rigs.find(x=>x.id===f.rigId)||{}
- lines.push(base.concat(date(f.time),T(f.species||'Другое'),f.weight||'',f.length||'',g.name||f.rigName,[g.rodBrand,g.rodModel,g.rodTest,g.rodLen].filter(Boolean).join(' '),[g.reelBrand,g.reelModel,g.reelSize].filter(Boolean).join(' '),g.line,f.setup?.bait||T(f.lureType||''),T(f.color||''),f.model,r.c?f.rod+1:'',f.note))
+ lines.push(base.concat(date(f.time),T(f.species||'Другое'),f.weight||'',f.length||'',g.name||f.rigName,[g.rodBrand,g.rodModel,g.rodTest,g.rodLen].filter(Boolean).join(' '),[g.reelBrand,g.reelModel,g.reelSize].filter(Boolean).join(' '),g.line,f.setup?.bait||T(f.lureType||''),T(f.color||''),f.model,r.c?f.rod+1:'',f.note,r.c?f.setup?.depth??'':f.depth??''))
  }
  }else lines.push(base.concat(h,fs.length,+!!fs.length,w.length,w.length?w.reduce((s,f)=>s+f.weight,0):'',w.length?w.reduce((s,f)=>Math.max(s,f.weight),0):'',h?fs.length/h:'',[...new Set(fs.map(f=>T(f.species||'Другое')))].join(', '),r.kits.map(k=>k.name).join(', '),r.platform,r.bites,r.effort,r.feed,r.note))
  }
@@ -1543,13 +1551,212 @@ function exportPanel(save){
  let wins=list.filter(r=>r.fish.length).length,kg=0,weighed=0,hours=0,timed=0
  for(let r of list){if(r.end>r.t){hours+=(r.end-r.t)/36e5;timed+=r.fish.length}for(let f of r.fish)if(f.weight>0){kg+=f.weight;weighed++}}
  box.innerHTML='<p>'+L('Завершено','Completed','Завершено')+' · '+list.length+' &nbsp; '+T('Поймано')+' · '+n+'</p><p>'+T('Успешность')+' · '+(list.length?Math.round(100*wins/list.length)+'%':'—')+' &nbsp; '+T('Вес, кг')+' · '+(weighed?kg.toFixed(2):'—')+'</p><p>'+T('На воде, ч')+' · '+(hours?hours.toFixed(2):'—')+' &nbsp; '+T('рыб/ч')+' · '+(hours?(timed/hours).toFixed(2):'—')+'</p><p class="footnote">'+L('По дате начала. В таблице выездов одна строка на рыбалку, включая выезды без улова. Вес только по взвешенным.','By start date. One row per trip including blank trips. Weight includes weighed fish only.','За датою початку. Один рядок на виїзд, включно з виїздами без улову. Вага лише зважених риб.')+'</p>'+[L('Все выезды','All trips','Усі виїзди'),T('Весь улов')].map((x,i)=>'<button class="btn w100 '+(i?'btn-secondary':'btn-primary')+'" '+((i?n:list.length)?'':'disabled')+'>'+x+' · CSV</button>').join('')
- box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>save('fishing-'+year.value+'-'+pick.value+(i?'-fish':'-trips')+'.csv',csv(list,i),'text/csv;charset=utf-8'))
+ box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>UI36.download(b,()=>save('fishing-'+year.value+'-'+pick.value+(i?'-fish':'-trips')+'.csv',csv(list,i),'text/csv;charset=utf-8')))
  }
  pick.onchange=()=>paint(true);year.onchange=()=>paint(false);paint(true);FD_APP.openModal(d.id)
 }
 function locked(n){return n?L('Поймана без взвешивания','Caught but not weighed','Спіймано без зважування'):T('ещё не поймана')}
 return {locked,record,party,details,calendar,exportPanel,csv,reports,L}
 })()
+;window.UI36=(()=>{
+const L=D17.L, $=id=>document.getElementById(id), E=x=>FD_APP.esc(String(x)),reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+let sound=true,ctx,prevTick=0
+try{sound=localStorage.fd_sound36!=='off'}catch{}
+function ping(kind='tap'){
+ if(!sound||document.hidden)return
+ try{
+ const t=performance.now()
+ if(kind==='wheel'&&t-prevTick<55)return
+ prevTick=t
+ ctx??=new (window.AudioContext||window.webkitAudioContext)()
+ if(ctx.state!=='running')ctx.resume().catch(()=>{})
+ const o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime,dt=kind==='ok'?.115:kind==='wheel'?.026:.048
+ o.frequency.setValueAtTime(kind==='wheel'?980:kind==='ok'?740:490,now)
+ o.frequency.exponentialRampToValueAtTime(kind==='ok'?1050:290,now+dt)
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(kind==='wheel'?.028:.049,now+.004)
+ g.gain.exponentialRampToValueAtTime(.0001,now+dt)
+ o.connect(g).connect(ctx.destination);o.start(now);o.stop(now+dt)
+ }catch{}
+}
+const sounds=()=>'<button type="button" class="grow" id="sound36" role="switch" aria-checked="'+sound+'"><span class="ri ri-accent"><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></span><span class="gl">'+L('Звуки интерфейса','Interface sounds','Звуки інтерфейсу')+'</span><span class="switch36"></span></button>'
+function status(b,n){
+ if(!b)return
+ b.classList.add('flow36');b.setAttribute('aria-busy','true')
+ b.style.setProperty('--done36',Math.min(100,n*100)+'%')
+ b.dataset.flow=n<1?L('Подготовка','Preparing','Підготовка')+' · '+Math.floor(n*100)+'%':L('Файл готов','File ready','Файл готовий')
+}
+function finish(b,ok){
+ if(!b)return
+ b.removeAttribute('aria-busy')
+ if(!ok){b.classList.remove('flow36','ok36');return}
+ status(b,1);b.removeAttribute('aria-busy');b.classList.add('ok36');b.dataset.flow='✓';ping('ok')
+ setTimeout(()=>b.classList.remove('flow36','ok36'),950)
+}
+async function download(b,fn){
+ if(!b||b.classList.contains('flow36'))return
+ status(b,1)
+ try{finish(b,(await fn())!==false)}catch{finish(b,false);FD_APP.toast(L('Не удалось подготовить файл','Could not prepare file','Не вдалося підготувати файл'))}
+}
+const choose=L('Выбрать на барабане','Use wheel','Вибрати на барабані')
+function decorate(el){
+ if(el.dataset.w36||el.tagName==='SELECT'&&!el.options.length)return
+ if(el.name==='weight'&&el.closest('#cp-fields')?.querySelector('[name=diameter]'))return
+ el.dataset.w36='1'
+ const b=document.createElement('button');b.type='button';b.className='wheel36'
+ b.innerHTML='<svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path opacity=".6" d="M7 3h8M7 21h8M5 7h12M5 17h12"/><path d="M3 12h16" stroke-width="3"/></svg>'
+ let title=el.closest('label')?.firstChild?.textContent?.trim()||el.getAttribute('aria-label')||(el.id==='c-depth'?T('Глубина, м'):T('Длина, см'))
+ b.setAttribute('aria-label',choose+' · '+title);b.title=choose
+ if(el.closest('.weight-display,.length-row,.head17'))el.parentNode.append(b)
+ else{
+ let wrap=document.createElement('span');wrap.className='field36';el.before(wrap);wrap.append(el,b)
+ }
+ b.onclick=e=>{e.preventDefault();e.stopPropagation();picker(el,title)}
+}
+function picker(el,title){
+ const d=document.createElement('dialog'),select=el.tagName==='SELECT',k=el.name||el.id.slice(2)
+ const kg=k==='weight'||k==='kg',val=Number(el.value.replace(',','.'))||0
+ const limit=kg?(el.id?150:500):(k==='length'||k==='fishLength')?400:k==='size'?100:k==='depth'?200:1000
+ const digits=kg?3:1,mul=10**digits,total=Math.max(0,Math.round(val*mul)),initial=Math.min(limit*mul,total)
+ d.id='picker36';d.setAttribute('aria-label',title)
+ d.innerHTML='<div class="top36"><button type="button" data-cancel>'+T('Отмена')+'</button><b>'+E(title)+'</b><button type="button" data-apply>'+T('Готово')+'</button></div><div class="drums36"></div><output></output>'
+ const drums=d.querySelector('.drums36'),wheels=[],unit=kg?T('кг'):(k==='length'||k==='fishLength')?T('см'):k==='size'?T('мм'):T('м')
+ let changed=false
+ function read(){
+ const v=wheels.map(w=>w.index)
+ return select?v[0]:(v[0]*mul+(kg?v[1]:v[1]))/mul
+ }
+ function show(){
+ const n=read(),bad=!select&&(n>limit||(el.name&&n<=0))
+ d.querySelector('output').textContent=select?el.options[n]?.text:bad?(n>limit?'≤ '+limit:'> 0')+' '+unit:n.toLocaleString(FD_I18N.lang,{minimumFractionDigits:digits,maximumFractionDigits:digits})+' '+unit
+ d.querySelector('[data-apply]').disabled=!!bad
+ }
+ function wheel(max,start,label,format=String){
+ let list=document.createElement('div'),h=42
+ list.className='drum36';list.tabIndex=0;list.setAttribute('role','spinbutton');list.setAttribute('aria-label',label)
+ list.setAttribute('aria-valuemin',0);list.setAttribute('aria-valuemax',max)
+ let w={index:start,list},shown=[];wheels.push(w)
+ list.innerHTML=Array.from({length:max+1},(_,i)=>'<div aria-hidden="true">'+E(format(i))+'</div>').join('')
+ drums.append(list)
+ function sync(){
+ let x=Math.max(0,Math.min(max,Math.round(list.scrollTop/h)))
+ if(x!==w.index){changed=true;ping('wheel');w.index=x}
+ list.setAttribute('aria-valuenow',x);list.setAttribute('aria-valuetext',format(x))
+ for(const row of shown)delete row.dataset.d
+ shown=[];for(let j=-2;j<=2;j++){let row=list.children[x+j];if(row){shown.push(row);row.dataset.d=j}}
+ show()
+ }
+ w.sync=sync
+ function go(i){list.scrollTop=Math.min(max,Math.max(0,i))*h;sync()}
+ list.onkeydown=e=>{const step={ArrowUp:-1,ArrowDown:1,Home:-max,End:max,PageDown:5,PageUp:-5}[e.key];if(step!=null){e.preventDefault();go(w.index+step)}}
+ list.onclick=e=>{if(e.target!==list)go(Array.prototype.indexOf.call(list.children,e.target))}
+ list.onscroll=sync
+ }
+ if(select)wheel(el.options.length-1,Math.max(0,el.selectedIndex),title,i=>el.options[i].text)
+ else{
+ wheel(limit,Math.floor(initial/mul),unit,i=>i+' '+unit)
+ if(kg)wheel(999,initial%1000,L('Граммы','Grams','Грами'),i=>String(i).padStart(3,'0')+' '+L('г','g','г'))
+ else wheel(9,initial%10,L('Десятые','Tenths','Десяті'),i=>'· '+i)
+ }
+ document.body.append(d);d.showModal()
+ for(const w of wheels)w.list.scrollTop=w.index*42
+ wheels.forEach(w=>w.sync());changed=false
+ d.onclick=e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)d.close()}
+ d.querySelector('[data-cancel]').onclick=()=>d.close()
+ d.querySelector('[data-apply]').onclick=()=>{
+ wheels.forEach(w=>w.sync())
+ if(d.querySelector('[data-apply]').disabled)return
+ const n=read();d.close()
+ if(!el.isConnected||!changed&&el.value)return
+ if(select)el.selectedIndex=n;else el.value=String(n)
+ el.classList.remove('invalid');for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))
+ }
+ d.onclose=()=>d.remove()
+}
+function chart(months,carp=false){
+ const high=Math.max(1,...months.map(m=>m.fish)),slot=340/months.length,bw=Math.min(36,slot*.63),id=carp?'cp36':'spin36'
+ const locale={ru:'ru',uk:'uk',en:'en'}[FD_I18N.lang]
+ let first=months.reduce((a,m)=>m.fish>a.fish?m:a)
+ function info(m){
+ let date=new Date(m.y,m.m,1).toLocaleDateString(locale,{month:'long',year:'numeric'})
+ return date+' · '+(m.trips?T('Поймано')+' '+m.fish+'  /  '+L('Выезды','Trips','Виїзди')+' '+m.trips:L('Без выездов','No trips','Без виїздів'))
+ }
+ return '<div class="plot36"><svg viewBox="0 0 340 164" class="chart-svg" role="group" aria-label="'+T('Улов по месяцам')+'"><defs>'+
+ [['fill','var(--tab-active)','var(--tab-active)'],['max','#ffe59a','#e3a133']].map(([key,a,b])=>'<linearGradient id="'+id+key+'" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'" stop-opacity=".55"/></linearGradient>').join('')+
+ '</defs>'+[24,77,130].map(y=>'<path d="M0 '+y+'h340" stroke="var(--sep)" stroke-dasharray="3 4"/>').join('')+
+ months.map((m,i)=>{
+ let x=slot*(i+.5),h=m.fish?Math.max(1,106*m.fish/high):0
+ return '<g tabindex="0" role="button" aria-pressed="'+(m===first)+'" aria-label="'+E(info(m))+'" data-point36="'+i+'" transform="translate('+x+' 0)">'+
+ '<rect x="'+(-slot/2)+'" y="0" width="'+slot+'" height="164" fill="transparent"/>'+
+ '<rect class="track36" x="'+(-bw/2)+'" y="24" width="'+bw+'" height="106" rx="6" fill="var(--text)" fill-opacity=".055"/>'+
+ (h?'<rect class="grow36" x="'+(-bw/2)+'" y="'+(130-h)+'" height="'+h+'" width="'+bw+'" rx="5" fill="url(#'+id+(m.fish===high?'max':'fill')+')" style="animation-delay:'+i*19+'ms"/>':'')+
+ '<text x="0" y="'+(124-h)+'" font-weight="750" font-size="12" text-anchor="middle" fill="var(--text)">'+(m.trips?m.fish:'–')+'</text>'+
+ '<text text-anchor="middle" y="145" font-size="11" fill="var(--text-2)">'+E(new Date(m.y,m.m,1).toLocaleDateString(locale,{month:'short'}).replace('.','').slice(0,3))+'</text>'+
+ (m.m===0||i===0?'<text y="159" text-anchor="middle" font-size="10" fill="var(--text-2)">'+m.y+'</text>':'')+'</g>'
+ }).join('')+'</svg><div class="read36" aria-live="polite">'+months.map(m=>'<div '+(m===first?'':'hidden')+'><span>'+E(info(m))+'</span>'+(m.trips?(carp?'<button type="button" data-cal36="'+(m.y*12+m.m)+'">':'<button type="button" data-nav="'+E(JSON.stringify(m.nav))+'">')+L('Открыть','Open','Відкрити')+' ›</button>':'')+'</div>').join('')+'</div></div>'
+}
+function carpChart(rows){
+ if(!rows.length)return ''
+ const buckets=new Map()
+ for(const r of rows){
+ const d=new Date(r.t),k=d.getFullYear()*12+d.getMonth(),v=buckets.get(k)||{fish:0,trips:0}
+ v.fish+=r.n;v.trips++;buckets.set(k,v)
+ }
+ let end=Math.max(...buckets.keys()),start=Math.max(end-11,Math.min(...buckets.keys()))
+ const months=Array.from({length:end-start+1},(_,i)=>({y:Math.floor((i+start)/12),m:(i+start)%12,fish:0,trips:0,...buckets.get(start+i)}))
+ return '<div class="card"><h3>'+T('Улов по месяцам')+'</h3><div class="mut">'+T('До 12 месяцев по дате старта')+'</div>'+chart(months,true)+'</div>'
+}
+function init(){
+ const fields='#c-weight,#sk-weight,#c-length,#sk-length,#c-depth,#cp-fields input:is([name=size],[name=depth],[name=distance],[name=weight],[name=kg],[name=fishLength]),.head17 select,#fd20 select:is([data-s=year],[data-s=mo]),#report17 label:nth-child(2) select'
+ const watch=fields+',.tile-v,#carpStats .grid b,.i20metrics b'
+ const animate=n=>{
+ if(n.tagName==='INPUT'||n.tagName==='SELECT')return decorate(n)
+ if(reduce()||!n.animate)return
+ n.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'})
+ }
+ document.querySelectorAll(watch).forEach(animate)
+ new MutationObserver(list=>{
+ for(const m of list)for(const el of m.addedNodes)if(el.nodeType===1&&el.isConnected&&!el.closest('#picker36')){
+ if(el.matches(watch))animate(el)
+ if(el.childElementCount)el.querySelectorAll(watch).forEach(animate)
+ }
+ }).observe(document.body,{subtree:true,childList:true})
+ document.addEventListener('keydown',e=>{if(e.target.matches('[data-point36]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}})
+ document.addEventListener('click',e=>{
+ let b=e.target.closest('button,[data-point36]')
+ if(!b)return
+ if(b.id==='sound36'){
+ sound=!sound;try{localStorage.fd_sound36=sound?'on':'off'}catch{}
+ b.setAttribute('aria-checked',sound);ping('ok');return
+ }
+ if(b.classList.contains('flow36')){e.preventDefault();e.stopImmediatePropagation();return}
+ if(b.matches('.tab-item,.btn,.i20b,.wheel36,[data-point36],#picker36 button,.cp button,.cp-form button,.grow'))ping()
+ if(b.hasAttribute('data-point36')){
+ let p=b.closest('.plot36')
+ p.querySelectorAll('[data-point36]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+ p.querySelectorAll('.read36>div').forEach((x,i)=>x.hidden=i!==+b.dataset.point36)
+ }
+ if(b.hasAttribute('data-cal36')){
+ let s=$('carpStats').querySelector('.head17 select')
+ if(s){s.value=b.dataset.cal36;s.dispatchEvent(new Event('change',{bubbles:true}));$('carpStats').querySelector('.cal17')?.scrollIntoView({block:'start',behavior:reduce()?'instant':'smooth'})}
+ }
+ },true)
+}
+document.addEventListener('DOMContentLoaded',init)
+function rodRate(r){
+ if(!r.b)return ''
+ return '<div class="rate36">'+T('Реализация')+' · '+r.n+'/'+r.b+' · '+Math.round(100*r.n/r.b)+'%</div>'
+}
+function bites(events){
+ if(!events.length)return ''
+ const rows=Array.from({length:6},()=>[0,0])
+ for(const b of events){let row=rows[Math.floor(new Date(b.time).getHours()/4)];row[0]++;if(b.kind==='fish')row[1]++}
+ const high=Math.max(...rows.map(r=>r[0]))
+ return '<div class="card bites36"><h3>'+L('Поклёвки по часам','Bites by time','Клювання за часом')+'</h3><div class="mut">'+T('Поймано')+' / '+T('Поклёвки')+'</div>'+rows.map(([n,w],i)=>'<div><span>'+String(i*4).padStart(2,'0')+'–'+String(i*4+4).padStart(2,'0')+'</span><div class="line"><i style="width:'+100*n/high+'%"><em style="width:'+(n?100*w/n:0)+'%"></em></i></div><b>'+w+' / '+n+'</b></div>').join('')+'<small class="mut">'+L('Золотым отмечены поимки. Время ловли по часам не учтено.','Gold shows catches. No correction for time fished.','Золотим позначено улов. Час лову за годинами не враховано.')+'</small></div>'
+}
+return {bites,rodRate,precise:w=>Number(w).toFixed(Math.round(w*1000)%10?3:2),sounds,ping,status,finish,download,chart,carpChart}
+})()
+
+
 </script>
   <script>
   (function () {
@@ -1710,7 +1917,7 @@ return {locked,record,party,details,calendar,exportPanel,csv,reports,L}
     function fmt2(w) { return (Math.round((w || 0) * 100) / 100).toFixed(2); }
     function fmt1(w) { return (Math.round((w || 0) * 10) / 10).toFixed(1); }
     function fmtTotal(w) { return w >= 100 ? String(Math.round(w)) : fmt1(w); }
-    function kg(w) { return fmt2(w) + (' ' + T('кг')); }
+    function kg(w) { return UI36.precise(w) + (' ' + T('кг')); }
     function esc(str) {
       if (str === null || str === undefined || str === '') return '';
       return String(str).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;');
@@ -2005,15 +2212,29 @@ const ART=window.ART;
     }
     /* Удаляем только осиротевшие фото старше суток; ссылки читаем из БД, а не из state */
     function gcPhotos() {
-      Promise.all([dbGetAll('trips'), dbGetAll('catches'), dbGetAll('lures'), dbGetAll('photos')]).then(function (r) {
-        var used = {};
-        r[0].concat(r[1], r[2]).forEach(function (o) {
-          (o.photos || []).forEach(function (p) { if (p && p.id) used[p.id] = 1; });
-          if (o.photo && o.photo.id) used[o.photo.id] = 1;
-        });
-        var dead = r[3].filter(function (p) { return !used[p.id] && Date.now() - (p.createdAt || 0) > DAY; }).map(function (p) { return p.id; });
-        if (dead.length) dbDelete('photos', dead);
-      })['catch'](noop);
+      const stores=['trips','catches','lures','rigs','places'];
+      const tx=db.transaction([...stores,'photos'],'readwrite'), used=new Set();
+      let pending=stores.length;
+      const count=tx.objectStore('photos').count();
+      count.onsuccess=()=>{if(count.result)stores.forEach(name=>read(name))};
+      function read(name,range){
+        const q=tx.objectStore(name).getAll(range,200);
+        q.onsuccess=()=>{
+          for(const row of q.result){
+            for(const p of row.photos||[])if(p?.id)used.add(p.id);
+            if(row.photo?.id)used.add(row.photo.id);
+          }
+          if(q.result.length===200)return read(name,IDBKeyRange.lowerBound(q.result[199].id,true));
+          if(--pending)return;
+          const images=tx.objectStore('photos').openCursor();
+          images.onsuccess=()=>{
+            const img=images.result;if(!img)return;
+            const created=img.value.createdAt;
+            if(!used.has(img.key)&&Number.isFinite(created)&&created>0&&Date.now()-created>DAY)img.delete();
+            img.continue();
+          };
+        };
+      }
     }
     // Запоздалый GPS/прогноз не должен возвращать удалённую запись или старый вес.
     function patchStored(store, id, update) {
@@ -2087,15 +2308,15 @@ const ART=window.ART;
       var c = drawScaled(img, maxSide);
       c.toBlob(function (b) { c.width = 0; c.height = 0; cb(b); }, 'image/jpeg', q);
     }
-    var viewerUrl = null;
+    var viewerUrl = null, viewerEpoch=0;
     function setViewerUrl(u) { if (viewerUrl) URL.revokeObjectURL(viewerUrl); viewerUrl = u; $('viewer-img').src = u; }
     /* Старые фото {full}, новые {id, thumb} (Blob в store photos), свежие из формы {blob} */
     function openPhoto(p) {
       if (p.full) { openViewer(p.full); return; }
-      openViewer(p.thumb);
+      openViewer(p.thumb); const epoch=viewerEpoch;
       if (p.blob) setViewerUrl(URL.createObjectURL(p.blob));
       else if (p.id) dbGet('photos', p.id).then(function (r) {
-        if (r && r.blob && $('viewer').classList.contains('open')) setViewerUrl(URL.createObjectURL(r.blob));
+        if (epoch===viewerEpoch && r && r.blob && $('viewer').classList.contains('open')) setViewerUrl(URL.createObjectURL(r.blob));
       })['catch'](noop);
     }
     function processFilesSequentially(files, target, btn, renderFn) {
@@ -2179,6 +2400,12 @@ const ART=window.ART;
     function confirmSheet(title, label, cb, notDanger) { actionSheet(title, [{ label: label, danger: !notDanger, fn: cb }]); }
 
     var toastTimer = null;
+    if(window.ResizeObserver){
+      const offsetObserver=new ResizeObserver(()=>{
+        if($('toast').classList.contains('show'))$('toast').style.bottom=toastBottom()+'px';
+      });
+      for(const el of [$('live-bottom'),document.querySelector('.tab-bar'),$('fab-wrap')])if(el)offsetObserver.observe(el);
+    }
     function toastBottom() {
       var m = topModal();
       if (m && m.id !== 'action-sheet-modal') { var f = m.querySelector('.sheet-footer'); return (f ? f.offsetHeight : 0) + 12; }
@@ -2205,6 +2432,7 @@ const ART=window.ART;
     function hideToast() { $('toast').classList.remove('show'); clearTimeout(toastTimer); }
 
     function openViewer(src, actions) {
+      closeViewer();
       $('viewer-img').src = src;
       var box = $('viewer-actions');
       box.innerHTML = '';
@@ -2221,7 +2449,7 @@ const ART=window.ART;
       });
       $('viewer').classList.add('open');
     }
-    function closeViewer() { $('viewer').classList.remove('open'); if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; } }
+    function closeViewer() { viewerEpoch++; $('viewer-img').removeAttribute('src'); $('viewer').classList.remove('open'); if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; } }
 
     function fishJump(species) {
       if (reducedMotion()) return;
@@ -2577,25 +2805,6 @@ const ART=window.ART;
 
     /* Перетаскивание шторки за шапку вниз — закрывает */
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     /* =====================================================================
        МОДУЛЬ 10. НАВИГАЦИЯ
        ===================================================================== */
@@ -2674,7 +2883,7 @@ const ART=window.ART;
         seasonCell(trips.length, plural(trips.length, F_TRIP)) +
         seasonCell(cs.length, plural(cs.length, F_FISH)) +
         seasonCell(summary.weighed ? fmtTotal(summary.total) : '—', T('кг')) +
-        seasonCell(mf && mf.weight ? fmt2(mf.weight) : '—', T('рекорд'), true) + '</div>';
+        seasonCell(mf && mf.weight ? UI36.precise(mf.weight) : '—', T('рекорд'), true) + '</div>';
       $('season-card').onclick = function () { state.stats = {period:period, filters:{}};
         document.querySelectorAll('#stats-seg .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.period === period); });
         haptic(6); switchTab('stats'); };
@@ -2840,7 +3049,7 @@ const ART=window.ART;
       return '<div class="swipe-content tc"><div class="tc-row"><div class="tc-ill">' + fishIcon(c.species) + '</div><div class="tc-main">' +
         '<div class="tc-title"><span class="ellipsis">' + esc(speciesName(c.species)) + '</span></div>' +
         '<div class="tc-sub ellipsis">' + formatDate(c.time) + (tr && tr.location ? ' · ' + esc(tr.location) : '') + '</div>' +
-        '<div class="tc-stats">' + (c.weight ? '<span class="num">' + fmt2(c.weight) + ('</span>' + T('кг')) : T('Вес не указан')) +
+        '<div class="tc-stats">' + (c.weight ? '<span class="num">' + UI36.precise(c.weight) + ('</span>' + T('кг')) : T('Вес не указан')) +
         (c.length ? '<span class="gap"></span><span class="num">' + c.length + ('</span>' + T('см')) : '') + '</div>' + rigLineHtml(rigOf(c)) + '</div>' +
         (th ? '<img class="tc-photo" src="' + th + '" alt="">' : '') + '</div>' +
         '<div class="tc-lure">' + lureIcon(c.lureType, c.color) + '<span class="lt ellipsis" style="margin-left:0;">' + esc(lureLabel(c) || T('Приманка не указана')) + '</span></div></div>';
@@ -2957,7 +3166,7 @@ const ART=window.ART;
       el.setAttribute('aria-hidden', 'false');
       el.offsetHeight;
       el.classList.add('shown');
-      $('live-scroll').scrollTop = 0;
+      $('live-scroll').scrollTop = 0;if($('toast').classList.contains('show'))$('toast').style.bottom=toastBottom()+'px';
     }
     function closeLive() {
       var el = $('live');
@@ -2975,11 +3184,11 @@ const ART=window.ART;
       var lastTs = last ? (last.time || trip.startTime) : trip.startTime;
       var rg = rigOf(tk);
       var html = '<div class="live-head"><span class="dot-live"></span><span class="ellipsis">' + esc(trip.location || T('Без локации')) + (trip.platform ? ' · ' + esc(tv(trip.platform)) : '') + '</span></div>' +
-        '<div class="live-timer num js-timer" data-start="' + trip.startTime + '">' + formatTimer(Date.now() - trip.startTime) + '</div>' +
+        '<div class="live-timer num js-timer ' + (Date.now()-trip.startTime>=360000000?"long21":"") + '" data-start="' + trip.startTime + '">' + formatTimer(Date.now() - trip.startTime) + '</div>' +
         '<div class="live-stats">' +
         '<div class="ls"><div class="ls-v num">' + tc.length + '</div><div class="ls-l">' + plural(tc.length, F_FISH) + '</div></div>' +
         '<div class="ls"><div class="ls-v num">' + fmt1(w) + ('<small>' + T('кг') + '</small></div><div class="ls-l">' + T('вес') + '</div></div>') +
-        '<div class="ls"><div class="ls-v num js-since" data-since="' + lastTs + '">' + sinceHtml(Date.now() - lastTs) + '</div><div class="ls-l">' + (last ? T('с поклёвки') : T('без рыбы')) + '</div></div>' +
+        '<div class="ls"><div class="ls-v num js-since ' + (Date.now()-lastTs>=360000000?"long21":"") + '" data-since="' + lastTs + '">' + sinceHtml(Date.now() - lastTs) + '</div><div class="ls-l">' + (last ? T('с поклёвки') : T('без рыбы')) + '</div></div>' +
         '</div>' +
         '<button type="button" class="live-lure" id="live-lure-card">' + lureIcon(tk.lureType, tk.color) +
         ('<div class="ll-main"><div class="ll-l">' + T('Ловлю на') + '</div><div class="ll-t ellipsis">') + esc(tackleTitle(tk) || T('Приманка не выбрана')) + '</div>' +
@@ -2992,7 +3201,7 @@ const ART=window.ART;
           html += '<button type="button" class="feed-row" data-cid="' + esc(c.id) + '"><span class="feed-time num">' + formatTime(c.time) + '</span>' + fishIcon(c.species) +
             '<span class="feed-main"><span class="feed-t ellipsis" style="display:block;">' + esc(speciesName(c.species)) + (c.quick ? ('<span class="quick-tag">' + T('быстро') + '</span>') : '') + '</span>' +
             '<span class="feed-s ellipsis" style="display:block;">' + esc([rigOf(c), tackleTitle(c)].filter(Boolean).join(' · ') || '—') + '</span></span>' +
-            (c.weight ? '<span class="feed-w num">' + fmt2(c.weight) + '</span>' : ('<span class="feed-w none">' + T('+ вес') + '</span>')) + '</button>';
+            (c.weight ? '<span class="feed-w num">' + UI36.precise(c.weight) + '</span>' : ('<span class="feed-w none">' + T('+ вес') + '</span>')) + '</button>';
         });
       }
       $('live-content').innerHTML = html;
@@ -3257,7 +3466,7 @@ const ART=window.ART;
       $('c-time').value = toLocalInputValue(ex ? ex.time : (trip.status !== 'active' ? (trip.endTime || trip.startTime) : Date.now()));
       $('c-weight').value = ex && ex.weight ? String(ex.weight) : '';
       $('c-weight').classList.remove('invalid'); $('c-length').classList.remove('invalid');
-      $('c-length').value = ex && ex.length ? String(ex.length) : '';
+      $('depth36').textContent=T('Глубина, м');$('c-depth').value=ex?.depth||'';$('c-depth').classList.remove('invalid');$('c-length').value = ex && ex.length ? String(ex.length) : '';
       $('c-note').value = ex ? (ex.note || '') : '';
       /* Предзаполнение: редактируемая → предыдущая рыба (любой рыбалки) */
       var sp = ex ? ex.species : (prev ? prev.species : (state.catches[0] ? state.catches[0].species : ''));
@@ -3285,6 +3494,7 @@ const ART=window.ART;
       var wStr = $('c-weight').value.trim(), lStr = $('c-length').value.trim();
       var badNum = function (v, max) { if (!v) return false; if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(v)) return true; var n = Number(v.split(',').join('.')); return isNaN(n) || n < 0 || n > max; };
       if (badNum(wStr, 150)) { $('c-weight').classList.add('invalid'); toast(T('Вес — число от 0 до 150 кг, например 2,5'), { icon: 'warning' }); haptic(30); try { $('c-weight').focus(); } catch (e) {} return; }
+      if(badNum($('c-depth').value.trim(),200)){$('c-depth').classList.add('invalid');toast(T('Глубина, м')+' · 0–200',{icon:'warning'});return}
       if (badNum(lStr, 400)) { $('c-length').classList.add('invalid'); toast(T('Длина — число от 0 до 400 см'), { icon: 'warning' }); haptic(30); return; }
       $('c-weight').classList.remove('invalid'); $('c-length').classList.remove('invalid');
       var sp = cf.species === 'Другое' ? $('c-species-other').value.trim() : cf.species;
@@ -3302,7 +3512,7 @@ const ART=window.ART;
       }
       obj.species = sp || 'Другое';
       obj.weight = parseNum($('c-weight').value);
-      obj.length = parseNum($('c-length').value);
+      obj.length = parseNum($('c-length').value);if($('c-depth').value.trim())obj.depth=parseNum($('c-depth').value);else delete obj.depth;
       obj.rigId = rg.rigId; obj.rigName = rg.rigName;
       if(!ex||ex.rigId!==rg.rigId)obj.rigSnapshot=rigCopy13(rg.rigId,rg.rigName);
       obj.lureType = tk.lureType; obj.colorCategory = tk.colorCategory; obj.color = tk.color; obj.model = tk.model;
@@ -3324,7 +3534,7 @@ if(pb17)D17.party()
         if (addMore) {
           state.editingCatchId = null;
           $('c-time').value = toLocalInputValue(Date.now());
-          $('c-weight').value = ''; $('c-length').value = ''; $('c-note').value = '';
+          $('c-weight').value = ''; $('c-length').value = ''; $('c-depth').value=''; $('c-note').value = '';
           state.catchFormPhotos = [];
           renderThumbs('c-thumbs', state.catchFormPhotos);
           renderSpeciesTiles();
@@ -3853,7 +4063,7 @@ if(pb17)D17.party()
         var mf = maxFish(tc), top = getTopLureForCatches(tc), sp = speciesBreakdown(tc);
         html += ('<div class="section-h"><span>' + T('Итоги') + '</span></div><div class="sum-grid">') +
           '<div class="sum-card">' + fishIcon(mf.weight ? mf.species : 'Другое') + ('<div class="sum-l">' + T('Самая крупная') + '</div>') +
-          '<div class="sum-v num">' + (mf.weight ? fmt2(mf.weight) + ('<small>' + T('кг') + '</small>') : '—') + '</div><div class="sum-s ellipsis">' + (mf.weight ? esc(speciesName(mf.species)) : T('Вес не указан')) + '</div></div>' +
+          '<div class="sum-v num">' + (mf.weight ? UI36.precise(mf.weight) + ('<small>' + T('кг') + '</small>') : '—') + '</div><div class="sum-s ellipsis">' + (mf.weight ? esc(speciesName(mf.species)) : T('Вес не указан')) + '</div></div>' +
           '<div class="sum-card">' + lureIcon(top.lureType, top.color) + ('<div class="sum-l">' + T('Топ приманка') + '</div>') +
           '<div class="sum-v num">×' + top.count + '</div><div class="sum-s ellipsis">' + esc(top.label) + '</div></div></div>' +
           ('<div class="card"><div class="sum-l" style="margin-bottom:8px;">' + T('По видам') + '</div><div class="dist-bar">') +
@@ -3887,9 +4097,9 @@ if(pb17)D17.party()
         wrap.className = 'swipe flat';
         var th = c.photos && c.photos[0] ? (c.photos[0].thumb || c.photos[0].full) : '';
         wrap.innerHTML = swipeDelHtml() + '<div class="swipe-content crow">' + fishIcon(c.species) + '<div class="crow-main">' +
-          '<div class="crow-t ellipsis">' + esc(speciesName(c.species)) + (c.weight ? ' · <span class="num">' + fmt2(c.weight) + ('</span> ' + T('кг')) : '') + (c.length ? ' · ' + c.length + (' ' + T('см')) : '') +
+          '<div class="crow-t ellipsis">' + esc(speciesName(c.species)) + (c.weight ? ' · <span class="num">' + UI36.precise(c.weight) + ('</span> ' + T('кг')) : '') + (c.length ? ' · ' + c.length + (' ' + T('см')) : '') +
           (c.quick ? ('<span class="quick-tag">' + T('быстро') + '</span>') : '') + '</div>' +
-          '<div class="crow-s ellipsis">' + formatTime(c.time) + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
+          '<div class="crow-s ellipsis">' + formatTime(c.time)+(Number.isFinite(c.depth)?' · '+c.depth+' '+T('м'):'') + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
           (c.note ? '<div class="crow-n ellipsis">' + esc(c.note) + '</div>' : '') + '</div>' +
           (th ? '<img src="' + th + '" alt="">' : '') + sendBtn9('fish',c.id,true) + '</div>';
         attachSwipe(wrap, {
@@ -3930,23 +4140,7 @@ if(pb17)D17.party()
     }
 
     /* --- Поделиться: картинка через canvas, текст как запасной вариант --- */
-    function buildTripSummaryText(trip, tc) {
-      var w = sumW(tc);
-      var lines = [(T('Рыбалка:') + ' ') + (trip.location || T('Без локации')),
-        formatDateFull(trip.startTime) + (trip.endTime ? ' — ' + formatTime(trip.endTime) : ''),
-        (tv(trip.platform) || '—')];
-      if (!tc.length) lines.push(T('Итог: ничего не клюнуло'));
-      else {
-        lines.push((T('Всего:') + ' ') + tc.length + (' ' + T('шт.,') + ' ') + kg(w));
-        var mf = maxFish(tc);
-        if (mf && mf.weight) lines.push((T('Самая крупная:') + ' ') + speciesName(mf.species) + ' ' + kg(mf.weight));
-        var top = getTopLureForCatches(tc);
-        if (top) lines.push((T('Топ приманка:') + ' ') + top.label + ' (' + top.count + (' ' + T('шт.)')));
-        var rn = tripRigName(trip, tc);
-        if (rn) lines.push((T('Комплект:') + ' ') + rn);
-      }
-      return lines.join('\n');
-    }
+
 function sendBtn9(kind,id,mini){
  return '<button type="button" class="send9" data-send="'+kind+'" data-key="'+esc(id)+'" aria-label="'+T('Поделиться')+'">'+ico('share')+(mini?'':T('Поделиться'))+'</button>'
 }
@@ -4113,13 +4307,8 @@ async function poster13(c,r,art){
  for(let j=0;j<3;j++){ctx.beginPath();for(let x=805;x<1025;x++)ctx.lineTo(x,height-59+13*j+4*Math.sin(x/11));ctx.stroke()}
 }
 
-
-
-
-
-
 function fish9(c,place,gear,carp){
- share9('🐟 '+speciesName(c.species),[c.weight&&'⚖️ '+kg(c.weight),c.length&&'📏 '+c.length+' '+T('см'),place&&'📍 '+place,c.time&&'📅 '+(c.mode==='carp'||c.src==='manual'?formatDateFull(c.time).split(' ')[0]:formatDateFull(c.time)),gear&&'🎣 '+gear],carp?ART.carp(c.species):fishIcon(c.species))
+ share9('🐟 '+speciesName(c.species),[c.weight&&'⚖️ '+kg(c.weight),c.length&&'📏 '+c.length+' '+T('см'),Number.isFinite(c.depth)&&'↕️ '+c.depth+' '+T('м'),place&&'📍 '+place,c.time&&'📅 '+(c.mode==='carp'||c.src==='manual'?formatDateFull(c.time).split(' ')[0]:formatDateFull(c.time)),gear&&'🎣 '+gear],carp?ART.carp(c.species):fishIcon(c.species))
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-send]');if(!b)return
@@ -4145,7 +4334,7 @@ async function share9(title,details,art,report){
  let file
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);note.textContent=T('Итог скопирован');return true}catch{
  const r=document.createRange();r.selectNodeContents(caption);getSelection().removeAllRanges();getSelection().addRange(r);note.textContent=T('Скопируйте выделенный текст');return false}}
- download.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='fishing.png';d.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+ download.onclick=()=>UI36.download(download,()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='fishing.png';d.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)})
  function send(content){
  try{if(navigator.share&&(!navigator.canShare||navigator.canShare(content))){
  navigator.share(content).catch(e=>{if(e.name!=='AbortError')note.textContent=T('Используйте копирование или скачивание')});return
@@ -4170,23 +4359,6 @@ async function share9(title,details,art,report){
 }
 window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
 
-
-
-
-
-    function shareText(text) {
-      if (navigator.share) { navigator.share({ text: text }).catch(noop); return; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { toast(T('Итог скопирован'), { icon: 'check' }); }, function () { fallbackCopy(text); });
-      } else fallbackCopy(text);
-    }
-    function fallbackCopy(text) {
-      var ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.focus(); ta.select();
-      try { document.execCommand('copy'); toast(T('Итог скопирован'), { icon: 'check' }); } catch (e) { toast(T('Не удалось скопировать'), { icon: 'warning' }); }
-      document.body.removeChild(ta);
-    }
     function svgToImage(svg, w, h) {
       return new Promise(function (resolve) {
         var s = window.ART.source(svg).replace(/blob:[^"]+/g, function (u) { return (window.FD_DATA && window.FD_DATA[u]) || u; }).replace('<svg ', '<svg width="' + w + '" height="' + h + '" ');
@@ -4207,92 +4379,6 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
       if (ctx.measureText(text).width <= maxW) return text;
       while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
       return text + '…';
-    }
-    function shareImage(trip, tc) {
-      toast(T('Готовлю картинку…'), { icon: 'image', duration: 1500 });
-      var P = PAL.night, W = 1080, H = 1350, NUM = '800 120px ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
-      var mf = maxFish(tc), top = getTopLureForCatches(tc), sp = speciesBreakdown(tc);
-      Promise.all([
-        svgToImage(fishIcon(mf ? mf.species : '', P), 420, 210),
-        svgToImage(top ? lureIcon(top.lureType, top.color, P) : ICONS.lure.generic('', P), 360, 180),
-        svgToImage(ICONS.app(), 96, 96)
-      ]).then(function (imgs) {
-        var c = document.createElement('canvas');
-        c.width = W; c.height = H;
-        var ctx = c.getContext('2d'), y;
-        var g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, '#0F2A4A'); g.addColorStop(1, '#0B1626');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(61,214,208,.18)'; ctx.lineWidth = 6;
-        for (var wv = 0; wv < 3; wv++) {
-          ctx.beginPath();
-          for (var x = 0; x <= W; x += 10) { var yy = 1240 + wv * 34 + Math.sin(x / 60 + wv) * 10; if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
-          ctx.stroke();
-        }
-        if (imgs[2]) ctx.drawImage(imgs[2], 80, 80, 96, 96);
-        ctx.fillStyle = '#C6FF3D'; ctx.font = '800 34px -apple-system, sans-serif'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText(T('ДНЕВНИК РЫБАКА'), 200, 122);
-        ctx.fillStyle = '#9DB0C8'; ctx.font = '600 32px -apple-system, sans-serif';
-        ctx.fillText(formatDayLong(trip.startTime) + (trip.platform ? ' · ' + tv(trip.platform).toLowerCase() : ''), 200, 164);
-        ctx.fillStyle = '#F2F6FA'; ctx.font = '800 76px -apple-system, sans-serif';
-        ctx.fillText(fitText(ctx, trip.location || T('Без локации'), W - 160), 80, 300);
-
-        var dur = trip.status !== 'active' && trip.endTime && trip.endTime > trip.startTime ? trip.endTime - trip.startTime : (trip.status === 'active' ? Date.now() - trip.startTime : 0);
-        var cells = [[String(tc.length), plural(tc.length, F_FISH)], [fmt1(sumW(tc)), T('кг')], [dur ? formatHM(dur) : '—', T('часов')]];
-        cells.forEach(function (cell, i) {
-          var cx = 80 + i * 314;
-          ctx.fillStyle = '#12223A'; roundRect(ctx, cx, 360, 290, 230, 36); ctx.fill();
-          ctx.fillStyle = i === 0 ? '#C6FF3D' : '#F2F6FA'; ctx.font = NUM; ctx.textAlign = 'center';
-          ctx.fillText(cell[0], cx + 145, 500);
-          ctx.fillStyle = '#9DB0C8'; ctx.font = '800 32px -apple-system, sans-serif';
-          ctx.fillText(cell[1].toUpperCase(), cx + 145, 552);
-          ctx.textAlign = 'left';
-        });
-
-        ctx.fillStyle = '#12223A'; roundRect(ctx, 80, 620, 920, 300, 40); ctx.fill();
-        ctx.strokeStyle = 'rgba(198,255,61,.5)'; ctx.lineWidth = 3; ctx.stroke();
-        if (imgs[0]) ctx.drawImage(imgs[0], 100, 665, 420, 210);
-        ctx.fillStyle = '#9DB0C8'; ctx.font = '800 30px -apple-system, sans-serif';
-        ctx.fillText(T('САМАЯ КРУПНАЯ'), 560, 712);
-        ctx.fillStyle = '#C6FF3D'; ctx.font = '800 112px ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
-        var wTxt = mf && mf.weight ? fmt2(mf.weight) : '—';
-        ctx.fillText(wTxt, 560, 830);
-        if (mf && mf.weight) {
-          var wW = ctx.measureText(wTxt).width;
-          ctx.font = '800 44px ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
-          ctx.fillText(T('кг'), 572 + wW, 830);
-        }
-        ctx.fillStyle = '#F2F6FA'; ctx.font = '700 40px -apple-system, sans-serif';
-        ctx.fillText(fitText(ctx, mf ? speciesName(mf.species) : T('Без улова'), 420), 560, 885);
-
-        ctx.fillStyle = '#12223A'; roundRect(ctx, 80, 950, 920, 220, 40); ctx.fill();
-        if (imgs[1]) ctx.drawImage(imgs[1], 100, 970, 360, 180);
-        ctx.fillStyle = '#9DB0C8'; ctx.font = '800 30px -apple-system, sans-serif';
-        ctx.fillText(T('ТОП ПРИМАНКА'), 490, 1028);
-        ctx.fillStyle = '#F2F6FA'; ctx.font = '800 44px -apple-system, sans-serif';
-        ctx.fillText(fitText(ctx, top ? top.label : '—', 480), 490, 1088);
-        var rn = tripRigName(trip, tc);
-        var sub = [rn, sp.length ? sp.map(function (s) { return speciesName(s.name) + ' ' + s.count; }).join(' · ') : ''].filter(Boolean).join(' · ');
-        if (sub) {
-          ctx.fillStyle = '#9DB0C8'; ctx.font = '600 32px -apple-system, sans-serif';
-          ctx.fillText(fitText(ctx, sub, 480), 490, 1138);
-        }
-        c.toBlob(function (blob) {
-          if (!blob) { shareText(buildTripSummaryText(trip, tc)); return; }
-          var name = 'fishing-' + toDateInputValue(trip.startTime) + '.png';
-          var file = null;
-          try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
-          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file] }).catch(noop);
-          } else {
-            var url = URL.createObjectURL(blob);
-            openViewer(url, [
-              { label: T('Сохранить'), icon: 'exportJ', primary: true, fn: function () { var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); } },
-              { label: T('Текстом'), icon: 'text', fn: function () { closeViewer(); shareText(buildTripSummaryText(trip, tc)); } }
-            ]);
-          }
-        }, 'image/png');
-      }).catch(function () { shareText(buildTripSummaryText(trip, tc)); });
     }
 
     /* =====================================================================
@@ -4402,21 +4488,8 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
       var idx = function (ts) { var d = new Date(ts); for (var k = 0; k < months.length; k++) if (months[k].y === d.getFullYear() && months[k].m === d.getMonth()) return k; return -1; };
       trips.forEach(function (t) { var k = idx(t.startTime); if (k >= 0) months[k].trips++; });
       cs.forEach(function (c) { var k = idx(tm[c.tripId].startTime); if (k >= 0) { months[k].fish++; } });
-      var max = Math.max.apply(null, months.map(function (m) { return m.fish; })) || 1;
-      var W = 340, H = 170, top = 22, base = 140, slot = W / months.length, bw = Math.min(26, slot * 0.62);
-      var out = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + ('" role="img" aria-label="' + T('Улов по месяцам') + '">') +
-        '<line x1="0" y1="' + base + '" x2="' + W + '" y2="' + base + '" stroke="var(--sep-strong)" stroke-width="1"/>';
-      months.forEach(function (m, k) {
-        var h = m.fish ? Math.max(4, (base - top) * m.fish / max) : 0, x = slot * k + (slot - bw) / 2;
-        var nav = esc(JSON.stringify({ period: 'range', from: Math.max(m.from,bounds.start == null ? m.from : bounds.start), to: Math.min(m.to, dayStart(bounds.end)) }));
-        out += '<g data-nav="' + nav + '"><rect x="' + (slot * k) + '" y="0" width="' + slot + '" height="' + H + '" fill="transparent"/>' +
-          (h ? '<rect x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="var(--chart)"/>' +
-            '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (base - h - 6).toFixed(1) + '" text-anchor="middle" font-size="12" fill="var(--text)">' + m.fish + '</text>'
-            : (m.trips ? '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" rx="1.5" fill="var(--text-2)"/>' : '')) +
-          '<text x="' + (slot * k + slot / 2).toFixed(1) + '" y="' + (base + 18) + '" text-anchor="middle" font-size="11" fill="var(--text-2)">' + MONTHS_SHORT[m.m] + '</text>' +
-          (m.m === 0 || k === 0 ? '<text x="' + (slot * k + slot / 2).toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" font-size="9" fill="var(--text-2)">' + m.y + '</text>' : '') + '</g>';
-      });
-      return out + '</svg>';
+      for(const m of months)m.nav={period:'range',from:Math.max(m.from,bounds.start??m.from),to:Math.min(m.to,dayStart(bounds.end))};
+      return UI36.chart(months);
     }
     function hoursChart(cs) {
       var h = [], i;
@@ -4494,30 +4567,21 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
         tileH(trips.length, plural(trips.length, F_TRIP)) + tileH(cs.length, T('рыб всего')) +
 tileH(summary.weighed ? fmt2(total) : '—', T('Вес, кг')) + tileH(fmt1(summary.perTrip),T('рыб за выезд')) + tileH(summary.timed ? fmt2(summary.hours) : '—', T('На воде, ч')) + tileH(summary.timed ? fmt2(summary.perHour) : '—',T('рыб/ч'))+'</div>';
 html+='<div class="footnote">'+T('Взвешено')+' · '+summary.weighed+'/'+cs.length+' · '+T('С длительностью')+' · '+summary.timed+'/'+trips.length+(trips.length<5?' · '+T('Мало наблюдений? Сравнивайте число выездов и часы, не только улов.'):'')+'</div>';
+html += statsCard(T('Улов по месяцам'), T('До 12 месяцев по дате старта'), monthsChart(trips, tm, cs, bounds));
 html+=D17.calendar(false,trips.map(t=>({t:t.startTime,p:t.location,id:t.id,n:summary.groups[t.id].length})))
-
-
-
-
-
-
-
-
-
-
 
       /* Рекорд */
       if (mf && mf.weight) {
         var mt = tm[mf.tripId];
         html += '<div class="record" id="record-card" data-trip="' + esc(mf.tripId) + '"><div class="record-ill">' + fishIcon(mf.species, PAL.night) + '</div><div class="record-main">' +
-          '<div class="record-l">' + ico('trophy') + (T('Рекорд') + '</div><div class="record-v num">') + fmt2(mf.weight) + ('<small>' + T('кг') + '</small></div>') +
+          '<div class="record-l">' + ico('trophy') + (T('Рекорд') + '</div><div class="record-v num">') + UI36.precise(mf.weight) + ('<small>' + T('кг') + '</small></div>') +
           '<div class="record-t ellipsis">' + esc(speciesName(mf.species)) + '</div><div class="record-s ellipsis">' + esc([formatDate(mf.time), mt && mt.location, tackleTitle(mf)].filter(Boolean).join(' · ')) + '</div></div></div>';
       }
 html+=D17.details()+'<div class="tiles">'+tileH(summary.weighed?fmt2(summary.mean):'—',T('Среднее, кг'))+tileH(summary.weighed,T('Взвешено'))+tileH(summary.timedFish,T('рыб всего')+' · '+T('С длительностью'))+'</div><div class="footnote">'+T('Вес только по взвешенным. Для рыб/ч взяты выезды с известной длительностью.')+'</div>'
 if(s.period==='range')html+=comparison(bounds,filters,now)
 
       /* Улов по месяцам */
-      html += statsCard(T('Улов по месяцам'), T('До 12 месяцев по дате старта'), monthsChart(trips, tm, cs, bounds));
+      
 
       /* Клёв по часам */
       if (cs.length) {
@@ -4573,7 +4637,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           var c = recs[k];
           return '<div class="rec-row" data-trip="' + esc(c.tripId) + '">' + fishIcon(k) + '<div class="rec-main"><div class="rec-t ellipsis">' + esc(speciesName(k)) + '</div>' +
             '<div class="rec-s ellipsis">' + esc([c.time ? formatShortDate(c.time) : '', tackleTitle(c)].filter(Boolean).join(' · ') || '—') + '</div></div>' +
-            '<div class="rec-v num">' + (c.weight ? fmt2(c.weight) + ('<small>' + T('кг') + '</small>') : '—') + '</div></div>';
+            '<div class="rec-v num">' + (c.weight ? UI36.precise(c.weight) + ('<small>' + T('кг') + '</small>') : '—') + '</div></div>';
         }).join(''));
 
         /* По видам */
@@ -4696,6 +4760,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         }).join('') + '</div>' +
         ('<div class="footnote" style="margin:10px 4px 0;">' + T('Язык меняет только интерфейс. Ваши записи остаются как есть.') + '</div></div>');
 
+      html+='<div class="section-h"><span>'+D17.L('Интерфейс','Interface','Інтерфейс')+'</span></div><div class="group">'+UI36.sounds()+'</div>';
       html += ('<div class="section-h"><span>' + T('Справочники') + '</span></div><div class="group">') +
         gRow('btn-rigs', 'ri-accent', 'rod', T('Мои снасти'), String(state.rigs.length)) +
         gRow('btn-places', 'ri-info', 'waves', T('Мои водоёмы'), String(state.places.filter(function (p) { return !p.archived; }).length)) + '</div>';
@@ -4716,7 +4781,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         ('<div class="footnote">' + T('Все данные хранятся локально на устройстве (IndexedDB). Приложение работает без интернета.') + '</div>');
 
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
-        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.5 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
+        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.6 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
       if (window.Carp) Carp.settings(box);
 
@@ -4813,13 +4878,26 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         return new Blob([JSON.stringify(o), sep]);
       });
     }
+    function diarySnapshot(){
+      return new Promise((ok,no)=>{
+        const names=['places','lures','rigs','trips','catches'];
+        const tx=db.transaction(names,'readonly');
+        const queries=names.map(n=>tx.objectStore(n).getAll());
+        tx.oncomplete=()=>ok(queries.map(q=>q.result));
+        tx.onabort=()=>no(tx.error);
+      });
+    }
     function exportJSON() {
-      var trophiesApi = window.FD_TROPHIES;
-      var trophiesP = trophiesApi && trophiesApi.all ? trophiesApi.all() : Promise.resolve([]);
-      var spotsP = window.FD_SPOTS ? window.FD_SPOTS.all() : Promise.resolve([]);
-      return Promise.all([dbGetAll('places'), dbGetAll('lures'), dbGetAll('rigs'), trophiesP, spotsP, window.Carp.snapshot()]).then(function (r) {
-        if (!state.trips.length && !state.catches.length && !r.slice(0,5).concat(r[5]).some(function (items) { return items.length; })) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
-        var sections = [['trips', state.trips], ['catches', state.catches], ['places', r[0]], ['lures', r[1]], ['rigs', r[2]], ['trophies', r[3]], ['spots', r[4] || []]];
+      if(saving.backup)return;
+      saving.backup=true;let success=false;UI36.status($('btn-export-json'),0);
+      return Promise.resolve().then(async()=>{
+        const [diary,trophies,spots,carp]=await Promise.all([diarySnapshot(),window.FD_TROPHIES.all(),window.FD_SPOTS.all(),window.Carp.snapshot()]);
+        if(!Array.isArray(trophies)||!Array.isArray(spots))throw Error('Unavailable');
+        return [...diary.slice(0,3),trophies,spots,carp,...diary.slice(3)];
+      }).then(function (r) {
+
+        if (!r[6].length && !r[7].length && !r.slice(0,5).concat(r[5]).some(function (items) { return items.length; })) { toast(T('Нет данных для экспорта'), { icon: 'info' }); return Promise.reject('empty'); }
+        var sections = [['trips', r[6]], ['catches', r[7]], ['places', r[0]], ['lures', r[1]], ['rigs', r[2]], ['trophies', r[3]], ['spots', r[4] || []]];
         if (r[5][0].length) sections.push(['carp', r[5][0]]); if(r[5][1].length) sections.push(['carpKits',r[5][1]]);
         var parts = [new Blob(['{"app":"FishingDiary","version":3,"format":"chunked","exportedAt":' + Date.now() + ',\n'])];
         var total = sections.reduce(function (s, x) { return s + x[1].length; }, 0), done = 0, chain = Promise.resolve();
@@ -4828,7 +4906,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           sec[1].forEach(function (rec, i) {
             chain = chain.then(function () { return exportRecordBlob(rec, i < sec[1].length - 1 ? ',\n' : '\n'); }).then(function (b) {
               parts.push(b);
-              if (++done % 10 === 0) toast((T('Копия:') + ' ') + done + (' ' + T('из') + ' ') + total, { icon: 'exportJ', duration: 60000 });
+              if(++done===total||done%10===0)UI36.status($('btn-export-json'),done/total);
             });
           });
           chain = chain.then(function () { parts.push(new Blob([si < sections.length - 1 ? '],\n' : ']}\n'])); });
@@ -4842,23 +4920,9 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         try { localStorage.setItem('fd_last_backup', String(Date.now())); } catch (e) {}
         haptic(15);
         if (state.activeTab === 'settings') renderSettings();
-        toast(T('Резервная копия создана'), { icon: 'check' });
-      })['catch'](function (e) { if (e !== 'empty') toast(T('Не удалось создать копию'), { icon: 'warning' }); });
+        success=true;toast(T('Резервная копия создана'), { icon: 'check' });
+      })['catch'](function (e) { if (e !== 'empty') toast(T('Не удалось создать копию'), { icon: 'warning' }); }).finally(()=>{saving.backup=false;UI36.finish($('btn-export-json'),success)});
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     /* ---- Импорт: новый формат читается потоком, старый (v1) — как раньше ---- */
     function readLines(file, onLine) {
@@ -4879,6 +4943,11 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       var key = section + ':' + (r && r.id);
       if (!r || !r.id || seen.has(key) || (r.photos && !Array.isArray(r.photos))) throw new Error('json');
       seen.add(key);
+      if(!['number','string'].includes(typeof r.id))throw Error('json');
+      for(const p of r.photos||[]){
+        if(!p||typeof p.full!=='string'||!/^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}$/i.test(p.full)||p.full.split(',')[1].length%4!==0)throw Error('json');
+        if(p.id&&!['number','string'].includes(typeof p.id))throw Error('json');
+      }
       if (section === 'trips' && !Number.isFinite(r.startTime)) throw new Error('json');
       if (section === 'spots' && (!Number.isFinite(r.lat) || !Number.isFinite(r.lon))) throw new Error('json');
       if (section === 'trophies' && !r.species) throw new Error('json');
@@ -4889,7 +4958,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       }
     }
     function eachChunkedRecord(file, cb) {
-      var section = null, structure = [];
+      var section = null, structure = [], sectionNames=new Set();
       var seen = new Set();
       return readLines(file, function (ln) {
         var t = ln.trim(), m = /^"(\w+)":\[$/.exec(t);
@@ -4902,13 +4971,14 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         if (section && t && t.charAt(0) !== ']') throw new Error('json');
         if (m) {
           if (!/^(trips|catches|places|lures|rigs|trophies|spots|carp|carpKits)$/.test(m[1])) throw new Error('json');
-          section = m[1];
+          if(sectionNames.has(m[1]))throw Error('json');sectionNames.add(m[1]);section = m[1];
         }
         if (t.charAt(0) === ']') section = null;
         structure.push(t);
       }).then(function () {
         /* Проверяем скобки и разделители без хранения фотографий в памяти. */
-        JSON.parse(structure.join('\n'));
+        const skeleton=JSON.parse(structure.join('\n'));
+        if(!skeleton||skeleton.app!=='FishingDiary'||skeleton.version>3)throw Error('json');
       });
     }
     function dataUrlToBlob(u) { return fetch(u).then(function (r) { return r.blob(); }); }
@@ -4950,9 +5020,9 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       return imp;
     }
     function scanChunked(file) {
-      var counts = {};
-      return eachChunkedRecord(file, function (s) { counts[s] = (counts[s] || 0) + 1; }).then(function () {
-        return { counts: counts, run: function (imp) {
+      var counts = {}, active=[];
+      return eachChunkedRecord(file, function (s,r) { if(s==="carp"&&!r.end)active.push(r.id); counts[s] = (counts[s] || 0) + 1; }).then(function () {
+        return { active, counts: counts, run: function (imp) {
           return eachChunkedRecord(file, imp.add).then(imp.finish);
         } };
       });
@@ -4961,13 +5031,14 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       return readBlob(file, 'readAsText').then(function (text) {
         var data;
         try { data = JSON.parse(text); } catch (e) { throw new Error('json'); }
+        if(!data||data.version>3||data.app&&data.app!=='FishingDiary')throw Error('json');
         var seen = new Set(), lists = {}, counts = {};
         ['trips', 'catches', 'places', 'lures', 'rigs', 'trophies', 'spots','carp','carpKits'].forEach(function (s) {
-          lists[s] = data && Array.isArray(data[s]) ? data[s] : [];
+          if(s in data&&!Array.isArray(data[s]))throw Error('json');lists[s] = data && Array.isArray(data[s]) ? data[s] : [];
           lists[s].forEach(function (r) { checkImport(s,r,seen); });
           counts[s] = lists[s].length;
         });
-        return { counts: counts, run: function (imp) {
+        return { active: lists.carp.filter(s=>!s.end).map(s=>s.id), counts: counts, run: function (imp) {
           return Object.keys(lists).reduce(function (p, s) {
             return lists[s].reduce(function (q, r) { return q.then(function () { return imp.add(s, r); }); }, p);
           }, Promise.resolve()).then(imp.finish);
@@ -4988,8 +5059,18 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         if (tr) what.push(tr + ' ' + plural(tr, I18N.forms.trophy));
         confirmSheet(TF('Импортировать: {what}? Записи, которые уже есть, будут обновлены, остальные данные не пострадают.', { what: what.join(', ') }), T('Импортировать'), function () {
           toast(T('Импорт…'), { icon: 'importJ', duration: 60000 });
-          src.run(makeImporter()).then(function () { return migratePlaces(true)['catch'](noop); }).then(reloadAllData)
-            .then(function () { renderAll(); if (window.FD_TROPHIES) window.FD_TROPHIES.refresh(); haptic(20); toast(T('Импорт завершён'), { icon: 'check' }); })['catch'](onDbError);
+          Promise.resolve().then(async()=>{
+            if(src.active.length){
+              const [existing]=await window.Carp.snapshot();
+              const active=new Set([...src.active,...existing.filter(s=>!s.end).map(s=>s.id)]);
+              if(active.size>1)throw Error('active-conflict');
+            }
+            return src.run(makeImporter());
+          }).then(function () { return migratePlaces(true)['catch'](noop); }).then(reloadAllData)
+            .then(function () { renderAll(); if (window.FD_TROPHIES) window.FD_TROPHIES.refresh(); haptic(20); toast(T('Импорт завершён'), { icon: 'check' }); }).catch(e=>{
+            if(e.message==='active-conflict')return toast(D17.L('Две активные карповые сессии. Импорт отменён.','Two active carp sessions. Import cancelled.','Дві активні коропові сесії. Імпорт скасовано.'),{icon:'warning'});
+            onDbError(e);
+          });
         }, true);
       })['catch'](function (e) { toast(e && e.message === 'json' ? T('Проверьте формат, записи и повторяющиеся ID') : T('Не удалось прочитать файл'), { icon: 'warning' }); });
     }
@@ -5347,7 +5428,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function fmtW(w) { return (Math.round(w * 100) / 100).toFixed(2); }
+  function fmtW(w) {return Number(w).toFixed(Math.round(w*1000)%10?3:2)}
   function fmtDate(ts) { var d = new Date(ts); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); }
   function haptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {} }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -5580,7 +5661,7 @@ var formCarp=false;
     form = { id: ex ? ex.id : null, species: ex ? ex.species : '', photo: ex ? (ex.photo || '') : '', other: false };
     $('sk-title').textContent = ex ? T('Трофей') : T('Новый трофей');
     $('sk-del').style.visibility = ex ? 'visible' : 'hidden';
-    $('sk-weight').value = ex ? fmtW(ex.weight) : '';
+    $('sk-weight').value = ex ? String(ex.weight||'') : '';
     $('sk-weight').classList.remove('invalid');
     $('sk-length').value = ex && ex.length ? ex.length : '';
     var d = ex && ex.time ? new Date(ex.time) : new Date();
@@ -7102,7 +7183,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       if (t === 'catch') {
         var c = app.findCatch(id); if (!c) return; lat = c.lat; lon = c.lon;
         var trip = app.findTrip(c.tripId);
-        html = '<div class="mp-card-h">' + app.fishIcon(c.species) + '<div style="min-width:0"><div class="mp-card-t">' + esc(app.speciesName(c.species)) + (c.weight ? ' · ' + app.fmt2(c.weight) + ' ' + T('кг') : '') + '</div>' +
+        html = '<div class="mp-card-h">' + app.fishIcon(c.species) + '<div style="min-width:0"><div class="mp-card-t">' + esc(app.speciesName(c.species)) + (c.weight ? ' · ' + app.UI36.precise(c.weight) + ' ' + T('кг') : '') + '</div>' +
           '<div class="mp-card-s">' + app.formatDate(c.time) + (trip && trip.location ? ' · ' + esc(trip.location) : '') + '</div></div><button type="button" class="mp-card-x" id="mp-x">' + gl('x') + '</button></div>' +
           '<div class="mp-stats"><div><b>' + (c.length || '—') + '</b><span>' + T('см') + '</span></div><div><b>' + (trip && trip.weather ? pFmt(trip.weather.pressure) : '—') + '</b><span>' + pUnitL() + '</span></div><div><b>' + app.formatTime(c.time) + '</b><span>' + T('время') + '</span></div></div>' +
           (app.tackleTitle(c) ? '<div class="mp-card-s" style="margin-bottom:10px;">' + T('Приманка:') + ' <b style="color:var(--text)">' + esc(app.tackleTitle(c)) + '</b></div>' : '') +
@@ -7560,7 +7641,7 @@ function home(){
  }).join('');
  }else h+=report([s]);
  h+=label(('' + T("Журнал сессии") + ''));
- h+='<div class="card">'+(s.events.length?s.events.map((e,i)=>({...e,i})).sort((a,b)=>a.time-b.time||a.i-b.i).map(e=>'<div class="row"><div>'+(e.kind==='fish'?cpPic(e.species):'')+'<b>'+esc(e.kind==='fish'?sp9(e.species)+(e.weight?' · '+num(e.weight)+(' ' + T("кг") + ''):''):types[e.kind])+'</b><div class="mut">'+(e.kind==='feed'?esc(e.mix)+' · '+num(e.kg)+(' ' + T("кг") + ''):'№'+(e.rod+1)+' · '+descriptor(e.setup||{}))+(e.note?' · '+esc(e.note):'')+'</div>'+(e.kind==='cast'&&e.setup?.gear?('<details class="mut"><summary>' + T("Состав снасти") + '</summary>')+kitInfo(e.setup.gear)+'</details>':'')+'</div><div class="stamp">' +new Date(e.time).toLocaleDateString(locale9,{day:'numeric',month:'short'})+' '+time(e.time)+(e.kind==='fish'?'<br>'+btn('correct',('' + T("Изменить") + ''),'plain',e.i)+'<br>'+btn('fishSend',T('Поделиться'),'plain',e.i):'')+'</div></div>').reverse().join(''):('<p class="mut">' + T("Здесь появятся забросы, закорм и поклёвки.") + '</p>'))+'</div>';
+ h+='<div class="card">'+(s.events.length?s.events.map((e,i)=>({...e,i})).sort((a,b)=>a.time-b.time||a.i-b.i).map(e=>'<div class="row"><div>'+(e.kind==='fish'?cpPic(e.species):'')+'<b>'+esc(e.kind==='fish'?sp9(e.species)+(e.weight?' · '+e.weight.toLocaleString(locale9,{maximumFractionDigits:3})+' '+T('кг'):'')+(Number.isFinite(e.length)?' · '+e.length+' '+T('см'):''):types[e.kind])+'</b><div class="mut">'+(e.kind==='feed'?esc(e.mix)+' · '+num(e.kg)+(' ' + T("кг") + ''):'№'+(e.rod+1)+' · '+descriptor(e.setup||{}))+(e.note?' · '+esc(e.note):'')+'</div>'+(e.kind==='cast'&&e.setup?.gear?('<details class="mut"><summary>' + T("Состав снасти") + '</summary>')+kitInfo(e.setup.gear)+'</details>':'')+'</div><div class="stamp">' +new Date(e.time).toLocaleDateString(locale9,{day:'numeric',month:'short'})+' '+time(e.time)+(e.kind==='fish'?'<br>'+btn('correct',('' + T("Изменить") + ''),'plain',e.i)+'<br>'+btn('fishSend',T('Поделиться'),'plain',e.i):'')+'</div></div>').reverse().join(''):('<p class="mut">' + T("Здесь появятся забросы, закорм и поклёвки.") + '</p>'))+'</div>';
  if(s.events.length&&live)h+=btn('undo',('' + T("Отменить запись ·") + ' ')+types[s.events[s.events.length-1].kind],'wide');
  if(live)h+=history();
  else h+=btn('delete',('' + T("Удалить сессию") + ''),'wide danger');
@@ -7573,7 +7654,7 @@ function ranking(spans,by,title){
  return '<details class="card cp-rank" '+(['gear','bait','position'].includes(by)?'open':'')+'><summary>'+title+'</summary>'+
  rows.map(r=>'<div class="cp-result"><b>'+esc(r.title.replace(/Удилище (\d+)/g,rod9))+('</b><p class="mut">' + T("Забросы") + ' ')+r.casts+(' ' + T("· Поклёвки") + ' ')+r.b+(' ' + T("· Улов") + ' ')+r.n+
   '</p><p class="status">'+duration(r.ms)+(' ' + T("в воде") + '')+(r.ms>=60000?' · '+num(r.n*HOUR/r.ms)+(' ' + T("рыб/ч") + ''):(' ' + T("· менее минуты") + ''))+'</p>'+
-  '<div class="line"><i style="width:'+100*r.n/high+'%"></i></div></div>').join('')+'</details>';
+  '<div class="line"><i style="width:'+100*r.n/high+'%"></i></div>'+UI36.rodRate(r)+'</div>').join('')+'</details>';
 }
 function report(list,m=summary(list),single=true){
  const {fish,bites,spans,weights:w,waits}=m;
@@ -7607,13 +7688,13 @@ function stats(){
  const closed=sessions.filter(s=>s.end);
  const places=[...new Set(closed.map(s=>s.place))];
  const list=closed.filter(s=>(!filters.place||filters.place===s.place)&&(!filters.from||localDay(s.start)>=filters.from)&&(!filters.to||localDay(s.start)<=filters.to));
- const m=summary(list);
+ const m=summary(list),calendarRows=list.filter(valid).map(s=>({t:s.start,id:s.id,p:s.place,n:analyse(s).fish.length}));
  return ('<h1>' + T("Статистика") + '</h1>'+D20.nav()+'<details id="cp-filter" class="card cp-form" ')+(Object.values(filters).some(Boolean)?'open':'')+('><summary>' + T("Водоём и даты сессий") + '</summary>')+
  ('<label>' + T("Водоём") + '<select class="input" name="place"><option value="">' + T("Все водоёмы") + '</option>')+places.map(p=>'<option '+(p===filters.place?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label>'+
  pair(field('from',('' + T("С") + ''),filters.from,'type="date"'),field('to',('' + T("По") + ''),filters.to,'type="date"'))+btn('clearFilters',('' + T("Сбросить") + ''),'wide')+'</details>'+
  label(('' + T("Карпфишинг · завершено сессий") + ' ')+m.n)+(list.length?overview(m.fish)+grid([[m.n?Math.round(m.wins*100/m.n)+'%':'—',T('Успешность')],[num(m.ms/HOUR),T('На воде, ч')],[m.ms?num(m.fish.length*HOUR/m.ms):'—',T('рыб/ч')]])+
  '<p class="mut details">'+T('Взвешено')+' · '+m.weights.n+'/'+m.fish.length+(m.n<5?' · '+T('Мало наблюдений? Сравнивайте число выездов и часы, не только улов.'):'')+'</p>'+
- D17.calendar(true,list.filter(valid).map(s=>({t:s.start,id:s.id,p:s.place,n:analyse(s).fish.length})))+D17.details()+report(list,m,false)+'</details>':'<div class="card">'+(closed.length?('' + T("За этот период и по этим условиям нет завершённых сессий.") + ''):('' + T("После завершения первой сессии здесь появятся итоги и сравнение насадок.") + ''))+'</div>');
+ UI36.carpChart(calendarRows)+D17.calendar(true,calendarRows)+D17.details()+UI36.bites(m.bites)+report(list,m,false)+'</details>':'<div class="card">'+(closed.length?('' + T("За этот период и по этим условиям нет завершённых сессий.") + ''):('' + T("После завершения первой сессии здесь появятся итоги и сравнение насадок.") + ''))+'</div>');
 }
 
 function best(){
@@ -7636,27 +7717,6 @@ function best(){
  (others.length?'<details class="more17"><summary>'+T('Рекорды из прошлого')+'</summary><div class="sk-grid">'+others.map(trophy).join('')+'</div></details>':'')+
  (items.length?'<details class="more17"><summary>'+T('Вес от порога · только сессии')+'</summary>'+grid([5,10,15,20].map(n=>[items.filter(e=>e.weight>=n).length,n+T('+ кг')]))+'</details>':'')
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 $('carpBest').onkeydown=e=>{if(e.target.matches('.sk-card[data-do]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}}
 function render(){
@@ -7824,14 +7884,14 @@ function bite(s,i){
  const at=Date.now();
  form(('' + T("Поклёвка · №") + '')+(i+1),'<small>'+descriptor(x.setup)+'</small><div class="choices">'+[('' + T("Улов") + ''),('' + T("Сход") + ''),('' + T("Пустая") + '')].map((l,k)=>'<button type="button" aria-pressed="'+(!k)+'" data-outcome="'+['fish','lost','miss'][k]+'">'+l+'</button>').join('')+'</div>'+
  '<div id="cp-fish"><div class="nat-preview" id="cp-preview">'+window.ART.carp('Карп')+'</div><label>'+T('Вид рыбы')+'<select class="input" name="species">'+known9.map(l=>'<option value="'+l+'">'+T(l)+'</option>').join('')+'</select></label>'+
- '<div id="cp-other" hidden>'+field('other',('' + T("Укажите вид") + ''))+'</div>'+number('weight',('' + T("Вес, кг · необязательно") + ''))+'</div>'+
+ '<div id="cp-other" hidden>'+field('other',('' + T("Укажите вид") + ''))+'</div>'+number('weight',('' + T("Вес, кг · необязательно") + ''))+number('fishLength',T('Длина, см')+' · '+T('необязательно'))+'</div>'+
  field('note',('' + T("Заметка") + ''))+('<small>' + T("После улова или схода сделайте новый заброс. При пустой поклёвке таймер продолжится.") + '</small>'),('' + T("Записать") + ''),v=>{
  const kind=$('cp-fields').querySelector('[aria-pressed=true]').dataset.outcome;
  const entry={kind,time:at,rod:i,setup:x.setup,note:v.note.trim()};
  if(kind==='fish'){
   entry.species=v.species==='Другой вид'?v.other.trim():v.species;
   if(!entry.species)throw Error(('' + T("Введите вид рыбы") + ''));
-  entry.weight=decimal(v.weight)||0;
+  entry.weight=decimal(v.weight)||0;if(v.fishLength.trim())entry.length=decimal(v.fishLength);
  }
  s.events.push(entry);commit(s,false,entry.species);
  });
@@ -7850,10 +7910,10 @@ function feed(s){
 }
 function correct(s,i){
  const e=s.events[i];if(!e||e.kind!=='fish')return;
- form(('' + T("Исправить улов") + ''),field('species',('' + T("Вид рыбы") + ''),sp9(e.species),'required')+number('weight',('' + T("Вес, кг") + ''),e.weight||'')+field('note',('' + T("Заметка") + ''),e.note||'')+
+ form(('' + T("Исправить улов") + ''),field('species',('' + T("Вид рыбы") + ''),sp9(e.species),'required')+number('weight',('' + T("Вес, кг") + ''),e.weight||'')+number('fishLength',T('Длина, см'),e.length||'')+field('note',('' + T("Заметка") + ''),e.note||'')+
  ('<small>' + T("Время и комплект текущего заброса сохраняются.") + '</small>'),('' + T("Сохранить") + ''),v=>{
   if(!v.species.trim())throw Error(('' + T("Введите вид рыбы") + ''));
-  e.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim();e.weight=decimal(v.weight)||0;e.note=v.note.trim();commit(s,false,e.species,e);
+  e.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim();e.weight=decimal(v.weight)||0;if(v.fishLength.trim())e.length=decimal(v.fishLength);else delete e.length;e.note=v.note.trim();commit(s,false,e.species,e);
  });
 }
 keys.forEach(k=>$(k).onclick=e=>{
@@ -7986,8 +8046,8 @@ dialog.sendBox{margin:auto;border:0;border-radius:24px;padding:18px;width:min(43
 .cp .pastPic{width:80px;height:80px;object-fit:cover;border-radius:14px}
 #toast.show{pointer-events:none}
 #toast.show .toast-btn{pointer-events:auto}
-body:has(#tab-trips.active #detail-pane.open) #toast.show{bottom:calc(145px + var(--sb))!important}
-body:has(.modal-backdrop.open) #toast.show{bottom:auto!important;top:calc(8px + var(--st))}
+body:not(:has(#live.shown,.modal-backdrop.open)):has(#tab-trips.active #detail-pane.open) #toast.show{bottom:calc(145px + var(--sb))!important}
+body:has(.modal-backdrop.open) #toast.show{bottom:auto!important;top:calc(72px + var(--st));height:max-content;max-height:70px}
 .nat-home svg.nat-lake,.empty:not(.compact) svg.ill.nat-boat,.pf-tile svg.ill{aspect-ratio:3.04}
 .nat-home svg.nat-lake{max-height:none}
 .empty svg.nat-rod{height:138px}
@@ -8310,6 +8370,10 @@ setInterval(tick,60000)
 .i20metrics b{font:800 21px var(--font-num)}.i20metrics small,.i20big small{display:block;font-size:12px;color:var(--text-2);margin:4px 0}
 .i20pics img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
 .i20line{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;line-height:1.35;padding:9px 0}
+.i20line>*,.i20big>*,.i20actions button,.i20formats button,.i20metrics div{min-width:0;overflow-wrap:anywhere}
+.i20pics [data-segment]{display:contents}.i20pics [data-more]{grid-column:1/-1}
+#fd20 .i20line b{max-width:60%;text-align:right}
+@media(max-width:375px){#fd20 .i20metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#fd20 .i20formats{flex-wrap:wrap}#fd20 .i20formats button{flex-basis:40%}}
 .i20line b{flex:none;font-variant-numeric:tabular-nums}
 .i20rank>div:last-child{height:5px;border-radius:4px;background:var(--btn-bg);margin-bottom:5px}
 .i20lead{padding:14px;border-radius:16px;background:linear-gradient(125deg,#174339,#263d2d);font-size:14px;color:#faf7ec}
@@ -8333,13 +8397,13 @@ host.id='fd20';host.className='modal-backdrop'
 host.innerHTML='<section class="sheet tall"><div class="sheet-header"><div class="grabber"></div><div class="sheet-bar"><strong class="sheet-title"></strong><button class="nav-btn right" data-x="close">'+T('Готово')+'</button></div></div><div class="sheet-body"></div></section>'
 document.body.append(host)
 const q=s=>host.querySelector(s),box=q('.sheet-body')
-let carp,rows,water,waters,year,monthNo,view,hidden,slide,format,revision=0,photos,groups,spots=[],file,deck
+let carp,rows,water,waters,year,monthNo,view,hidden,slide,format,revision=0,photos,spots=[],file,deck,owner,segments=[],opening=0
 const mode=()=>carp?T('Карпфишинг'):T('Спиннинг'),baitLabel=()=>carp?T('Насадка'):T('Приманка'),art=f=>carp?ART.carp(f.species):A.fishIcon(f.species),fishName=f=>A.speciesName(f.species)
 const bait=f=>carp?[f.setup?.bait,f.setup?.flavour,f.setup?.size&&f.setup.size+' '+T('мм')].map(norm).filter(Boolean).join(' · '):[norm(f.model)||T(f.lureType||''),f.model&&T(f.lureType||'')].filter(Boolean).join(' · ')
 const exact=f=>[bait(f)||none,!carp&&T(f.color||'')].filter(Boolean).join(' · ')
-function rank(list,get){
+function rank(list,get,id){
  let g=new Map()
- for(let x of list){let name=norm(get(x));if(!name)continue;let k=key(name)
+ for(let x of list){let name=norm(get(x));if(!name)continue;let k=id?id(x):key(name)
  if(!g.has(k))g.set(k,{name,n:0,items:[]})
  let r=g.get(k);r.n++;r.items.push(x)}
  return [...g.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,locale))
@@ -8348,7 +8412,7 @@ function aggregate(list){
  const catches=list.flatMap(r=>r.fish),w=catches.filter(f=>Number.isFinite(f.weight)&&f.weight>0),max=w.reduce((n,f)=>Math.max(n,f.weight),0),best=w.filter(f=>f.weight===max)
  const timed=list.filter(r=>r.end>r.t),h=sum(timed,r=>(r.end-r.t)/H),n=catches.length,leaders=rank(catches,bait),species=rank(catches,fishName),wins=list.filter(r=>r.fish.length).length
  const b=sum(list,r=>r.bites||0),eff=sum(list,r=>r.effort||0)
- return {list,catches,n,w,max,best,h,timed,per:h?sum(timed,r=>r.fish.length)/h:null,wins,b,eff,leaders,species,total:w.length?sum(w,f=>f.weight):null,missing:n-sum(leaders,x=>x.n),places:rank(list,r=>r.water?waters.get(r.water)?.name:'')}
+ return {list,catches,n,w,max,best,h,timed,per:h?sum(timed,r=>r.fish.length)/h:null,wins,b,eff,leaders,species,total:w.length?sum(w,f=>f.weight):null,missing:n-sum(leaders,x=>x.n),places:rank(list,r=>waters.get(r.water)?.name,r=>r.water)}
 }
 let demo=false,usePic=false
 const example=L('Пример','Demo','Приклад')
@@ -8377,7 +8441,7 @@ function demoRows(){
 }
 function prepare(){
  carp=Carp.enabled;waters=new Map()
- const named=new Map()
+ const named=new Map(),byId=new Map(S.places.map(p=>[p.id,p]))
  for(let p of S.places){
  let k=key(p.name);if(!k)continue
  if(!named.has(k))named.set(k,[])
@@ -8385,7 +8449,7 @@ function prepare(){
  if(!carp)waters.set('i'+p.id,{name:p.name,p})
  }
  function waterKey(r){
- let n=key(r.p),p=!carp&&r.src.placeId&&A.findPlace(r.src.placeId)
+ let n=key(r.p),p=!carp&&r.src.placeId&&byId.get(r.src.placeId)
  if(p)return 'i'+p.id
  if(!n)return ''
  let options=named.get(n)||[]
@@ -8396,26 +8460,55 @@ function prepare(){
  }
  rows=D17.reports(carp).sort((a,b)=>b.t-a.t)
  rows.forEach((r,i)=>{r.index=i;r.water=waterKey(r)})
+ if(!carp){
+   const grouped=new Map()
+   for(const w of waters.values()){
+    const k=key(w.name)
+    if(!grouped.has(k))grouped.set(k,[])
+    grouped.get(k).push(w)
+   }
+   for(const group of grouped.values())if(group.length>1)group.forEach((w,i)=>w.name+=' · №'+(i+1))
+ }
  if(carp)for(let [n,ps] of named)if(!waters.has('n'+n))waters.set('n'+n,{name:ps[0].name,p:ps.length===1?ps[0]:null})
 }
 const button=(x,s,cls='')=>'<button type="button" class="i20b '+cls+'" data-x="'+x+'">'+E(s)+'</button>',hint=t=>'<p class="i20hint">'+E(t)+'</p>',block=(name,s)=>'<section class="i20block"><h3>'+E(name)+'</h3>'+s+'</section>',line=(l,v)=>'<div class="i20line"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>',metrics=a=>'<div class="i20metrics">'+a.map(([k,v])=>'<div><b>'+E(v)+'</b><small>'+E(k)+'</small></div>').join('')+'</div>',fold=(name,s)=>'<details class="i20block"><summary>'+E(name)+'</summary>'+s+'</details>'
 function select(id,label,opts,v){return '<label>'+E(label)+'<select class="input" data-s="'+id+'">'+opts.map(([k,l])=>'<option value="'+E(k)+'" '+(k==v?'selected':'')+'>'+E(l)+'</option>').join('')+'</select></label>'}
 const leaders=a=>a.filter(x=>x.n===a[0]?.n),winner=a=>leaders(a).map(x=>x.name).join(' / ')||'—'
 function bars(a){
- return a.map(x=>'<div class="i20rank">'+line(x.name,x.n)+'<div style="width:'+100*x.n/a[0].n+'%"></div></div>').join('')
+ return a.map(x=>'<details class="rank36"><summary class="i20rank">'+line(x.name,x.n+' ›')+'<div style="width:'+100*x.n/a[0].n+'%"></div></summary>'+segment(x.items,f=>{
+ const r=owner.get(f)
+ return '<button type="button" class="i20trip" data-x="trip'+r.index+'">'+line(day(f.time||r.t)+' · '+fishName(f),(f.weight?kg(f.weight):'—')+' ›')+hint(exact(f))+'</button>'
+ })+'</details>').join('')
 }
 function summary(m){
  return metrics([[visit,m.list.length],[catchN,m.n],[success,pct(m.wins,m.list.length)],[weight,fmt(m.total,3)],[hours,m.timed.length?fmt(m.h):'—'],[rate,fmt(m.per)]])+hint(T('Взвешено')+' '+m.w.length+'/'+m.n+' · '+T('С длительностью')+' '+m.timed.length+'/'+m.list.length)
 }
+function segment(list,render){
+ const index=segments.push({list,render,offset:0})-1
+ return '<div data-segment="'+index+'"></div>'
+}
+function moreRows(el){
+ const i=el.dataset.segment,part=segments[i]
+ if(!part)return
+ el.querySelector('[data-more]')?.remove()
+ const page=part.list.slice(part.offset,part.offset+30)
+ el.insertAdjacentHTML('beforeend',page.map((r,j)=>part.render(r,j+part.offset)).join(''))
+ part.offset+=page.length
+ if(part.offset<part.list.length)el.insertAdjacentHTML('beforeend','<button class="i20b" data-more="'+i+'">'+E(L('Ещё','More','Ще'))+' · '+(part.list.length-part.offset)+'</button>')
+}
+box.addEventListener('toggle',e=>{
+ if(e.target.open)for(const el of e.target.querySelectorAll('[data-segment]:empty'))moreRows(el)
+},true)
+box.addEventListener('click',e=>{const b=e.target.closest('[data-more]');if(b)moreRows(b.parentNode)})
 function history(list){
- return list.map(r=>{
+ return segment(list,r=>{
  let w=r.src.weather,desc=[r.src.sector,r.note,...r.fish.map(f=>f.note),...(r.src.events||[]).filter(e=>e.kind!=='fish').map(e=>e.note),w&&[w.temp!=null?w.temp+' °C':'',w.pressure!=null?w.pressure+' hPa':'',w.wind!=null?w.wind+' '+T('м/с'):''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')
  return '<button class="i20trip" data-x="trip'+r.index+'">'+line(day(r.t)+' · '+(r.p||T('Без локации')),r.fish.length+' ›')+(desc?hint(desc):'')+'</button>'
- }).join('')
+ })
 }
 function big(m){
  return m.best.length?block(record,m.best.map(f=>{
- let r=m.list.find(r=>r.fish.includes(f))
+ let r=owner.get(f)
  return '<button class="i20big" data-x="trip'+r.index+'">'+art(f)+'<span><b>'+E(fishName(f))+' · '+kg(f.weight)+'</b><small>'+E(day(f.time||r.t))+'</small><strong>'+E(baitLabel()+' · '+exact(f))+'</strong></span></button>'
  }).join('')):''
 }
@@ -8443,9 +8536,10 @@ function profile(m,w){
  let t=Math.floor(new Date(f.time).getHours()/4)*4;time.set(t,(time.get(t)||0)+1)}
  for(let item of [r,...r.fish])for(let f of (item===r?r.src:item).photos||[]){
  if(/^data:image\/(jpeg|webp|png|jpg);base64,/i.test(f.thumb||f.full||'')){
- let i=photos.push(f)-1;pics+='<button data-x="photo'+i+'"><img loading="lazy" alt="'+day(r.t)+'" src="'+E(f.thumb||f.full)+'"></button>'
+ photos.push({f,t:r.t})
  }}
  }
+ if(photos.length)pics=segment(photos,({f,t},i)=>'<button data-x="photo'+i+'"><img loading="lazy" alt="'+day(t)+'" src="'+E(f.thumb||f.full)+'"></button>')
  let monthly=[]
  for(let i=1;i<=12;i++){
  let part=m.list.filter(r=>mo(r.t)===i);if(!part.length)continue
@@ -8480,7 +8574,7 @@ function insights(m){
  let times=rank(items,x=>{let t=Math.floor(new Date(x.f.time).getHours()/6)*6;return t+':00–'+(t+6)+':00'})
  note(sp.name+' · '+L('Время поимки','Catch times','Час вилову'),winner(times)+' · '+pct(times[0].n,items.length),times[0].n+' / '+items.length+' · '+T('Число рыб, не частота'),set)
  }
- let byWater=rank(m.timed,r=>waters.get(r.water)?.name).map(g=>({...g,a:aggregate(g.items)})).filter(g=>g.n>=5&&g.a.h>=10).sort((a,b)=>b.a.per-a.a.per)
+ let byWater=rank(m.timed,r=>waters.get(r.water)?.name,r=>r.water).map(g=>({...g,a:aggregate(g.items)})).filter(g=>g.n>=5&&g.a.h>=10).sort((a,b)=>b.a.per-a.a.per)
  if(byWater.length>1)note(L('Темп на водоёмах','Catch rates by water','Темп на водоймах'),byWater.slice(0,3).map(g=>g.name+' · '+fmt(g.a.per)+' '+rate+' ('+g.n+')').join(' / '),L('От 5 выездов и 10 часов на водоём','At least 5 trips and 10 hours per water','Від 5 виїздів та 10 годин на водойму'),byWater.slice(0,3).flatMap(g=>g.items))
  if(carp){
  let g=rank(m.list.flatMap(r=>r.spans),bait).map(x=>({...x,h:sum(x.items,y=>y.ms)/H,n:sum(x.items,y=>y.fish),ids:new Set(x.items.map(y=>y.session))})).filter(x=>x.h>=10&&x.ids.size>=5).sort((x,y)=>y.n/y.h-x.n/x.h)
@@ -8504,13 +8598,13 @@ function yearly(m){
  if(v&&f.weight>v&&yr(r.t)===year)newBests++
  prev.set(k,Math.max(v||0,f.weight))
  }}
- let previous=aggregate(rows.filter(r=>yr(r.t)===year-1)),period=year===yr(Date.now()),cap=new Date();cap.setFullYear(year-1)
+ let previous=aggregate(rows.filter(r=>yr(r.t)===year-1)),period=year===yr(Date.now()),cap=new Date();cap.setFullYear(year-1);if(cap.getMonth()!==new Date().getMonth())cap.setDate(0)
  if(period)previous=aggregate(previous.list.filter(r=>r.t<=+cap))
  const duo=(a,b)=>previous.list.length?b+' → '+a:'—'
  let values=[[visit,m.list.length],[hours,m.timed.length?fmt(m.h):'—'],[catchN,m.n],[weight,fmt(m.total,3)],[success,pct(m.wins,m.list.length)],[rate,fmt(m.per)]]
  let trophyBaits=[...new Set(m.best.map(exact))].join(' / ')||'—'
  let fav=L('Чаще всего здесь','Most visited','Найбільше виїздів'),count=L('Побитые рекорды','Records broken','Побиті рекорди'),leader=winner(m.leaders),main=carp?ART.EMPTY.lake():ART.EMPTY.shore(),best=max?[...new Set(m.best.map(fishName))].join(' / ')+' · '+kg(max.weight):'—'
- const bestRows=max=>max?[[T('Вид рыбы'),fishName(max)],[weight,fmt(max.weight,3)],[T('Дата'),day(max.time||m.list.find(r=>r.fish.includes(max)).t)],[baitLabel(),exact(max)],[T('Комплект'),setName(max)||none],...(!hidden?[[T('Водоём'),m.list.find(r=>r.fish.includes(max)).p||none]]:[])]:[]
+ const bestRows=max=>max?[[T('Вид рыбы'),fishName(max)],[weight,fmt(max.weight,3)],[T('Дата'),day(max.time||owner.get(max).t)],[baitLabel(),exact(max)],[T('Комплект'),setName(max)||none],...(!hidden?[[T('Водоём'),owner.get(max).p||none]]:[])]:[]
  let gearLabel=L('Мой арсенал','My tackle','Мої снасті')
  deck=[{name:L('Мой сезон','My season','Мій сезон'),img:main,lines:[...values,[top,leader+(m.leaders.length?' × '+m.leaders[0].n:'')],[record,best],[baitLabel()+' · Big Fish',trophyBaits]]}]
  for(let i=0;i<m.species.length;i+=7)deck.push({name:T('Весь улов'),img:art(m.species[i].items[0]),lines:m.species.slice(i,i+7).map(g=>[g.name,g.n])})
@@ -8579,7 +8673,7 @@ async function poster(m,token){
 
 const yearLabel=L('Год','Year','Рік')
 function paint(reset=true){
- revision++;file=null;photos=[]
+ revision++;file=null;photos=[];segments=[];owner=new Map();for(const r of rows)for(const f of r.fish)owner.set(f,r)
  let scope=view===0||view===1&&water?rows.filter(r=>r.water===water):rows
  let years=[...new Set(scope.map(r=>yr(r.t)))],opts=[...waters].map(([k,w])=>[k,w.name]).sort((a,b)=>a[1].localeCompare(b[1],locale))
  if(view===1)opts.unshift(['',T('Все водоёмы')])
@@ -8599,14 +8693,14 @@ function nav(){
 }
 function open(i,pid){
  if(Carp.enabled&&!Carp.ready)return
- demo=false;usePic=false;prepare();view=i;water=i===0?(pid?(carp?'n'+key(A.findPlace(pid)?.name):'i'+pid):rows.find(r=>r.water)?.water||waters.keys().next().value):''
+ const request=++opening;demo=false;usePic=false;prepare();view=i;water=i===0?(pid?(carp?'n'+key(A.findPlace(pid)?.name):'i'+pid):rows.find(r=>r.water)?.water||waters.keys().next().value):''
  year=monthNo=slide=0;hidden=true;format='card';spots=[]
  q('.sheet-title').textContent=titles[i]
  paint();A.openModal(host.id)
- if(i===0)FD_SPOTS.all().then(a=>{if(view===0&&host.classList.contains('shown')){spots=a;if(a.length)paint(false)}}).catch(()=>{})
+ if(i===0)FD_SPOTS.all().then(a=>{if(request===opening&&!demo&&view===0&&host.classList.contains('shown')){spots=a;if(a.length)paint(false)}}).catch(()=>{})
 }
 function close(){revision++;file=null;A.closeModal(host.id)}
-host.addEventListener('transitionend',e=>{if(e.target===host&&!host.classList.contains('shown')){box.innerHTML='';rows=[];photos=[];deck=[];file=null;revision++}})
+host.addEventListener('transitionend',e=>{if(e.target===host&&!host.classList.contains('shown')){box.innerHTML='';rows=[];photos=[];deck=[];segments=[];owner=null;waters.clear();file=null;revision++}})
 function leave(){close();A.closeModal('places-modal');FD_MAP.closeCard()}
 function move(delta){slide=(deck.length+slide+delta)%deck.length;paint(false)}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-i20]');if(!b)return;e.stopPropagation();open(+b.dataset.i20,b.dataset.water)},true)
@@ -8636,7 +8730,7 @@ host.onclick=async e=>{
  return
  }
  if(x.startsWith('month')){monthNo=+x.slice(5);paint();return}
- if(x.startsWith('photo'))return A.openPhoto(photos[+x.slice(5)])
+ if(x.startsWith('photo'))return A.openPhoto(photos[+x.slice(5)].f)
  if(x==='start'){
  if(carp?Carp.sessions.some(s=>!s.end):A.getActiveTrip())return A.toast(L('Сначала завершите текущую рыбалку','Finish your active trip first','Спершу завершіть поточну риболовлю'))
  leave();if(carp)Carp.start20(w.name);else A.start20(w.p.id);return
@@ -8649,11 +8743,99 @@ host.onclick=async e=>{
  if(x==='send'&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[f]}))){
  try{await navigator.share({files:[f]});return}catch(err){if(err.name==='AbortError')return}
  }
- let link=document.createElement('a');link.href=URL.createObjectURL(f);link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ return UI36.download(q('[data-x=save]'),()=>{let link=document.createElement('a');link.href=URL.createObjectURL(f);link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)})
 }
 window.D20={open,nav,titles}
 document.querySelector('#tab-stats h1').insertAdjacentHTML('afterend',nav())
 })()
 
-</script></body>
+</script><style>
+.tab-bar{border:0;box-shadow:0 -1px var(--sep),0 -7px 23px #0000000c;background:color-mix(in srgb,var(--surface) 93%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.tab-bar .tab-item{gap:3px;min-width:0;font-size:clamp(9px,2.65vw,11.5px);font-weight:650;transition:color .22s}
+.tab-item.active::before{display:none}
+.tab-bar .tab-item .ico{position:relative;display:grid;place-items:center;isolation:isolate;width:48px;height:29px}
+.tab-bar .tab-item svg{width:23px;height:23px;margin:0}
+.tab-item .ico::before{content:"";position:absolute;inset:0;background:var(--tab-active);border-radius:24px;opacity:0;transform:scaleX(.45);transition:transform .32s var(--spring),opacity .24s;z-index:-1}
+.tab-item.active .ico::before{transform:none;opacity:.17}
+.tab-bar .tab-item.active svg{transform:scale(1.09)}
+.tab-item.active{font-weight:800}
+.switch36{width:47px;height:28px;border-radius:20px;background:var(--tab-idle);padding:3px;transition:background .22s}
+.switch36:before{display:block;content:'';border-radius:50%;width:22px;height:22px;background:white;box-shadow:0 1px 5px #0002;transition:transform .26s var(--spring)}
+#sound36[aria-checked=true] .switch36{background:var(--btn-bg)}
+#sound36[aria-checked=true] .switch36:before{transform:translateX(19px)}
+button.wheel36,#cp-form button.wheel36,.cal17 .head17 button.wheel36{flex:none;padding:0;display:grid;place-items:center;align-self:center;width:42px;height:44px;min-height:44px;color:var(--accent-text);background:transparent;border:none;border-radius:13px;cursor:pointer;margin:0}
+.field36{position:relative;display:block;min-width:0}
+.field36>.wheel36,#cp-form .field36>.wheel36{position:absolute;bottom:1px;right:0}
+.field36 input.input,#cp-form .field36 input.input,.field36 select.input{padding-right:42px;min-height:46px;width:100%}
+.field36 select.input{appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.head17:has(.wheel36){grid-template-columns:40px minmax(0,1fr) 40px 42px}
+.head17 select{min-width:0;text-overflow:ellipsis;font-size:15px}
+.weight-display .weight-input{width:6.7ch;font-size:min(11vw,49px)}
+.length-row .input{width:min(25vw,112px);padding-inline:6px}
+#picker36{box-sizing:border-box;position:fixed;inset:auto 0 0;margin:auto auto 0;border:none;border-radius:26px 26px 0 0;background:var(--surface);color:var(--text);padding:10px 14px calc(14px + var(--sb));width:min(100%,520px);max-width:100%;max-height:calc(100% - var(--st));box-shadow:0 -10px 50px #0002;overscroll-behavior:contain}
+#picker36::backdrop{background:rgba(4,10,14,.51)}
+.top36{display:flex;align-items:center;text-align:center;justify-content:space-between;font-size:16px;gap:8px}
+.top36 button,.read36 button{border:0;background:none;color:var(--accent-text);font-weight:700;min-height:44px;padding:0 6px;font-size:15px;cursor:pointer}
+.top36 button:first-child{color:var(--text-2);font-weight:500}.top36 button:disabled{opacity:.35}
+.drums36{display:flex;position:relative;margin:10px 0;background:var(--bg);border-radius:18px;overflow:hidden}
+.drums36:before{content:'';position:absolute;top:50%;height:42px;transform:translateY(-50%);left:6px;right:6px;border-radius:12px;background:color-mix(in srgb,var(--tab-active) 16%,transparent);pointer-events:none}
+.drum36{flex:1;min-width:0;position:relative;height:210px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;mask-image:linear-gradient(transparent,#000 36%,#000 64%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 36%,#000 64%,transparent)}
+.drum36::-webkit-scrollbar{display:none}
+.drum36:before,.drum36:after{content:'';display:block;height:84px}
+.drum36>div{height:42px;line-height:42px;text-align:center;scroll-snap-align:center;font-size:21px;font-weight:550;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drum36>div[data-d="0"]{color:var(--accent-text);font-weight:800}
+.drum36>div[data-d="1"],.drum36>div[data-d="-1"]{opacity:.65}
+#picker36 output{display:block;text-align:center;font-size:15px;color:var(--text-2);font-weight:650}
+@media(max-height:400px){.drum36{height:126px}.drum36:before,.drum36:after{height:42px}}
+button.flow36{position:relative!important;overflow:hidden;isolation:isolate}
+.flow36:after{position:absolute;inset:0;content:attr(data-flow);display:grid;place-items:center;z-index:3;background:linear-gradient(90deg,var(--btn-bg) var(--done36),var(--surface-2) var(--done36));color:var(--text);font-weight:750;font-size:15px;border-radius:inherit}
+.flow36.ok36:after{color:var(--btn-text);font-size:23px;animation:seal36 .42s var(--spring) both}
+@keyframes seal36{from{clip-path:inset(0 round 12px)}to{clip-path:inset(calc(50% - 21px) calc(50% - 21px) round 50%)}}
+.flow36.ok36{color:transparent!important;background:var(--surface)!important}.flow36.ok36>*{opacity:0}
+.plot36 .chart-svg{width:100%;max-height:245px;display:block;margin:10px auto 0;overflow:visible}
+.plot36 g{cursor:pointer}.plot36 g[aria-pressed=true] .track36{stroke:var(--tab-active);stroke-width:1.3}
+.read36>div:not([hidden]){display:flex;gap:7px;align-items:center;justify-content:space-between;min-height:48px;padding:0 9px;border-radius:13px;background:var(--surface-2);font-size:13px;font-weight:600;line-height:1.35}
+.read36 button{flex:none;font-size:13px}.read36 span::first-letter{text-transform:uppercase}
+#stats-box .bar-track,.cp .line,.i20rank>div:last-child{height:8px;border-radius:6px}
+#stats-box .bar-fill,.cp .line i,.i20rank>div:last-child{border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--tab-active) 55%,transparent),var(--tab-active))}
+#stats-box .bar-fill[data-w="100.000"],.cp .line i[style*="100%"],.i20rank>div:last-child[style*="100%"]{background:linear-gradient(90deg,#d3902d,#ffda79)}
+@media(prefers-reduced-motion:no-preference){
+ .tab-pane.active{animation:pane36 .25s ease-out}
+ .modal-backdrop.shown .sheet{transition-timing-function:cubic-bezier(.2,.88,.29,1.04)}
+ #picker36[open]{animation:lift36 .29s cubic-bezier(.2,.9,.3,1)}
+ .btn:active,.cp button:active,.i20b:active,.wheel36:active,.grow:active,.tab-item:active{scale:.966}
+ .btn,.grow,.i20b,.cp button{transition-property:scale,background-color,opacity;transition-duration:.15s}
+ .grow36{transform-box:fill-box;transform-origin:center bottom;animation:rise36 .45s cubic-bezier(.25,.8,.25,1) both}
+ .cp .line i,.i20rank>div:last-child{transform-origin:left;animation:line36 .48s ease-out}
+ .drum36>div[data-d="1"],.drum36>div[data-d="-1"]{transform:perspective(220px) rotateX(23deg) scale(.94)}
+ .drum36>div[data-d="2"],.drum36>div[data-d="-2"]{transform:perspective(220px) rotateX(42deg) scale(.85)}
+ .crow,.catch-card{animation:pane36 .3s ease-out}
+ html,body,.tab-bar,.tab-pane,.card{transition:background-color .32s ease,color .25s ease}
+}
+@keyframes lift36{from{transform:translateY(100%)}}
+@keyframes rise36{from{transform:scaleY(0)}}
+@keyframes line36{from{transform:scaleX(0)}}
+@keyframes pane36{from{opacity:.35;translate:0 5px}}
+@media(prefers-reduced-motion:reduce){.flow36.ok36:after,.tab-bar *,.tab-item .ico:before,.switch36:before{animation:none!important;transition:none!important}}
+
+.rate36{font-size:13px;font-weight:650;margin-top:-5px;color:var(--text-2)}
+.cp .bites36>div:not(.mut){display:flex;align-items:center;font-size:13px;gap:12px;font-variant-numeric:tabular-nums;margin:12px 0}
+.cp .bites36 .line{flex:1;margin:0;height:12px}
+.cp .bites36 .line i{background:color-mix(in srgb,var(--tab-active) 60%,transparent)}
+.bites36 em{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#d3902d,#ffda79)}
+.bites36 b{min-width:49px;text-align:right}
+.rank36 summary{list-style:none;padding-bottom:5px}.rank36 summary::-webkit-details-marker{display:none}
+.rank36 summary .i20line{font-weight:550}.rank36[open] summary .i20line{color:var(--accent-text)}
+.rank36 .i20trip{padding-inline:6px}.rank36 .i20trip .i20line{padding-bottom:0}
+.flow36:not(.ok36):after{color:var(--text);background:linear-gradient(90deg,color-mix(in srgb,var(--tab-active) 29%,var(--surface)) var(--done36),var(--surface-2) var(--done36))}
+.plot36 .chart-svg .grow36{rx:5px}.plot36 .chart-svg .track36{rx:6px}
+@media (prefers-reduced-motion:no-preference){.chart-svg g[data-nav] rect:not([fill=transparent]){transform-box:fill-box;transform-origin:bottom;animation:rise36 .45s ease-out}}
+
+.cp .bites36>div:not(.mut){display:grid;grid-template-columns:45px minmax(0,1fr) max(67px,23%);gap:8px}
+.bites36 b{overflow-wrap:anywhere}
+#picker36{overscroll-behavior-y:contain}
+body:has(#picker36[open]) .sheet-body{touch-action:none}
+@media(max-width:365px){.weight-display .weight-input{font-size:10vw}.head17 select{font-size:13px}.read36>div:not([hidden]){font-size:12px}}
+
+</style></body>
 </html>
