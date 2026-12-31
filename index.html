@@ -2475,6 +2475,7 @@ const ART=window.ART;
       $('nav-bar').classList.toggle('scrolled', sc.scrollTop > 4);
       hideToast();
       if (name === 'stats') renderStats();
+      if(name==="trips")window.FD_BITE?.sync();
       if (name === 'rigs') renderRigs();
       if (name === 'settings') renderSettings();
       if (name === 'trophies' && window.FD_TROPHIES) window.FD_TROPHIES.onShow();
@@ -2489,6 +2490,7 @@ const ART=window.ART;
     }
     function renderAll() {
       renderList();
+      if(!window.Carp?.enabled)window.FD_BITE?.sync();
       renderTripDetail();
       if (state.liveTripId) renderLive();
       if (state.activeTab === 'stats') renderStats();
@@ -4392,7 +4394,7 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
         ('<div class="footnote">' + T('Все данные хранятся локально на устройстве (IndexedDB). Приложение работает без интернета.') + '</div>');
 
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
-        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.0 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
+        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.1 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
       if (window.Carp) Carp.settings(box);
 
@@ -7312,6 +7314,7 @@ function render(){
  const k=app.state.activeTab;if(!mode||!keys.includes(k))return;
  $('nav-title').textContent=names[k];
  $(k).innerHTML=blocked?('' + T("Закройте другие вкладки для обновления базы.") + ''):ready?k==='carpGear'?gearPage():(k==='carp'?home():k==='carpStats'?stats():best()):('<p>' + T("Открываю дневник…") + '</p>');
+ if(k==="carp")window.FD_BITE?.sync();
  if(k==='carpStats'&&$('cp-filter'))$('cp-filter').onchange=e=>{
   filters[e.target.name]=e.target.value;
   if(filters.from&&filters.to&&filters.from>filters.to)[filters.from,filters.to]=[filters.to,filters.from];
@@ -7649,5 +7652,247 @@ svg.nat-sleep{transform:rotate(22deg)}
 .fish-jump{height:124px;margin-top:-62px}
 @media(prefers-reduced-motion:no-preference){.empty svg.nat-sleep{animation:floatSleep 4s ease-in-out infinite}.empty svg.nat-boat{animation:openChart .45s ease}}
 @keyframes floatSleep{0%,100%{transform:rotate(19deg)}50%{transform:translateY(-2px) rotate(23deg)}}
-</style></body>
+#trips-master .bite,#carp .bite{display:flex;align-items:center;text-align:left;width:100%;min-height:74px;border-radius:18px;border:1px solid var(--sep);background:var(--surface);color:var(--text);padding:10px 12px;margin:0 0 12px;gap:10px;box-shadow:var(--shadow);cursor:pointer}
+.bite>svg.ill{width:clamp(48px,14vw,76px);height:44px;flex-shrink:0}
+.bite .bf-text{flex:1;min-width:0}
+.bite b,.bite small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bite b{font-size:15px;letter-spacing:-.3px}.bite small{font-size:12px;color:var(--text-2);margin-top:4px;font-weight:500}
+.bite .bf-val{font-size:20px;letter-spacing:-.6px;font-weight:800;color:var(--accent-text)}
+#bite-modal .sheet{max-width:620px}
+#bite-modal .sheet-body{padding-bottom:calc(22px + var(--sb))}
+#bite-modal .sheet-bar{padding-inline:16px}
+#bite-modal button:not(.btn){border:0;background:var(--surface-2);color:var(--text);font:inherit;font-weight:650;cursor:pointer;min-height:44px;border-radius:12px;padding:8px}
+#bite-modal .bf-top{display:flex;gap:8px;align-items:center;margin:10px 0}
+#bite-modal select{flex:1;min-width:0;text-overflow:ellipsis}
+#bite-modal .bf-top button{min-width:44px}
+#bite-modal .bf-hero{position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(115deg,#112f3a,#24645d);color:#fff;padding:18px}
+.carp #bite-modal .bf-hero{background:linear-gradient(115deg,#1d342e,#526535)}
+#bite-modal .bf-hero svg{position:absolute;width:37%;height:90px;right:5px;top:6px;filter:drop-shadow(0 6px 6px #0004)}
+#bite-modal .bf-hero b{display:block;font:800 44px/1.2 var(--font-num);color:#ffdc95;margin:3px 0 10px}
+#bite-modal .bf-hero small{display:block;color:#dbefe8;font-size:13px;margin-top:8px}
+#bite-modal .bf-days,#bite-modal .bf-hours{display:flex;gap:5px;overflow-x:auto;padding:8px 0;scrollbar-width:none;overscroll-behavior-x:contain}
+#bite-modal .bf-days button{flex:1;min-width:42px;font-size:13px;padding:9px 3px;text-transform:capitalize}
+#bite-modal .bf-days button[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-text)}
+#bite-modal .bf-hours button{min-width:47px;font-size:12px;display:grid;grid-template-rows:16px 70px 16px;justify-items:center;gap:4px;font-variant-numeric:tabular-nums;padding:7px 3px}
+#bite-modal .bf-hours button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent-text)}
+#bite-modal .bf-hours i{width:17px;border-radius:5px;align-self:end;background:var(--accent-text);opacity:.65}
+#bite-modal .bf-hours [aria-pressed=true] i{opacity:1}
+#bite-modal p,#bite-modal .bf-info{font-size:14px;color:var(--text-2);line-height:1.45;margin:10px 0}
+#bite-modal .bf-info{padding:12px;background:var(--surface-2);border-radius:15px}
+#bite-modal summary{cursor:pointer;padding:12px 0;font-weight:700}
+#bite-modal a{color:var(--accent-text)}
+#bite-modal h3{margin:12px 0 4px;font-size:16px}
+</style><script>
+(function(){
+'use strict'
+const app=window.FD_APP,st=app.state,esc=app.esc,$=s=>document.getElementById(s)
+const lang=FD_I18N.lang,L=(ru,en,uk)=>lang==='en'?en:lang==='uk'?uk:ru
+const locale={ru:'ru-RU',uk:'uk-UA',en:'en-GB'}[lang]
+const H=3600000,carp=()=>Carp.enabled,fish=()=>carp()?'Карп':'Щука',pic=()=>carp()?ART.carp('Карп'):app.fishIcon('Щука')
+const label=L('Клёв сегодня','Bite index today','Клювання сьогодні'),pick=L('Выбрать водоём','Select water','Вибрати водойму'),gps=L('Моё место','My location','Моє місце')
+const timeLabel=h=>String(h).padStart(2,'0')+':00'
+const key='fd_bite_place_v1',finite=Number.isFinite
+const coords=p=>p&&finite(p.lat)&&finite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180
+const places=()=>st.places.filter(p=>!p.archived&&coords(p))
+let place=null,data=null,stamp=0,request=0,loading=false,error='',day='',hour=null,lastTick='',pending=null
+let cachedHistory=null;let saved='';try{saved=localStorage.getItem(key)||''}catch{}
+const modal=document.createElement('div')
+modal.className='modal-backdrop';modal.id='bite-modal'
+modal.innerHTML='<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="bf-title"><div class="sheet-header"><div class="grabber"></div><div class="sheet-bar"><strong id="bf-title">'+L('Прогноз клёва','Bite forecast','Прогноз клювання')+'</strong><button id="bf-close">'+T('Готово')+'</button></div></div><div class="sheet-body"><div class="bf-top"><select class="input" id="bf-water" aria-label="'+pick+'"></select><button id="bf-refresh" aria-label="'+L('Обновить','Refresh','Оновити')+'">↻</button></div><div id="bf-report"></div></div></section>'
+document.body.appendChild(modal)
+const visible=()=>modal.classList.contains('shown')
+function fields(){
+ const sel=$('bf-water')
+ sel.innerHTML='<option value="">'+pick+'</option><option value="gps">'+gps+' · GPS</option>'+places().map(p=>'<option value="p'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')
+ sel.value=place?(place.gps?'gps':'p'+place.id):''
+}
+function clock(zone){
+ const format=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+ return ts=>{const s=format.format(ts);return {date:s.slice(0,10),h:Number(s.slice(-5,-3)),minute:Number(s.slice(-2))}}
+}
+// Compare hourly catch rates at this water in six four-hour windows.
+function historyAt(p,isCarp,local,now){
+ const bins=Array.from({length:6},()=>({hours:0,count:0,visits:0}))
+ const seen=new Set(),target=isCarp?'Карп':'Щука'
+ if(!p||p.gps)return {bins,n:0}
+ const unique=st.places.filter(x=>x.name===p.name).length===1
+ for(const s of isCarp?Carp.sessions:st.trips){
+  const start=isCarp?s.start:s.startTime,end=isCarp?s.end:s.endTime
+  if(!finite(start)||!finite(end)||end<=start||end>now||seen.has(s.id)||!isCarp&&s.status==='active')continue
+  if(isCarp?(!unique||s.place!==p.name):(s.placeId?s.placeId!==p.id:!unique||s.location!==p.name))continue
+  const m=isCarp?Carp.analyse(s):null
+  if(m&&m.problems.length)continue
+  const spans=m?m.spans:[{time:start,ms:end-start}]
+  const exposure=Array(6).fill(0)
+  for(const span of spans){
+   let t=span.time,stop=t+span.ms
+   if(!finite(stop)||stop<=t)continue
+   while(stop-t>=24*H*2){const days=Math.floor((stop-t)/(24*H))-1;for(let j=0;j<6;j++)exposure[j]+=days*4;t+=days*24*H}
+   while(t<stop){const part=local(t),next=Math.min(stop,t+H-part.minute*60000-((t%60000+60000)%60000));exposure[Math.floor(part.h/4)]+=(next-t)/H;t=next}
+  }
+  if(!exposure.some(x=>x>0))continue
+  seen.add(s.id)
+  exposure.forEach((v,i)=>{if(v>0){bins[i].hours+=v;bins[i].visits++}})
+  for(const f of m?m.fish:st.byTrip[s.id]||[]){
+   if(f.species!==target||!finite(f.time)||f.time<start||f.time>end)continue
+   const j=Math.floor(local(Math.max(start,f.time-1)).h/4)
+   if(exposure[j]>0)bins[j].count++
+  }
+ }
+ return {bins,n:seen.size}
+}
+function adjust(hist,j){
+ const b=hist.bins[j],hours=hist.bins.reduce((n,x)=>n+x.hours,0),total=hist.bins.reduce((n,x)=>n+x.count,0)
+ if(hist.n<10||b.visits<5||b.hours<8||hours-b.hours<8||total<5)return null
+ const avg=total/hours,rate=(b.count+avg*12)/(b.hours+12)
+ return Math.round(12*(rate-avg)/(rate+avg))
+}
+function score(x,isCarp,delta){
+ const edge=Math.min(Math.abs(x.ts-x.rise),Math.abs(x.ts-x.set))/H
+ const light=edge<=1.5?19:edge<=3?10:x.ts>x.rise&&x.ts<x.set?(isCarp?2:6):(isCarp?6:-14)
+ const stable=Math.abs(x.dp)<1?9:Math.abs(x.dp)>3?-10:0
+ const breeze=x.wind>=1&&x.wind<=5?6:x.wind>8?-12:0
+ const temp=isCarp?(x.temp>=16&&x.temp<=28?8:x.temp<8?-13:0):(x.temp>=5&&x.temp<=20?6:x.temp>27?-9:0)
+ const rain=x.rain>2?-10:0
+ const cloud=!isCarp&&x.cloud>=50?5:0
+ return {value:Math.max(1,Math.min(99,Math.round(45+light+stable+breeze+temp+rain+cloud+(delta||0)))),delta,light,stable,breeze,temp,rain,cloud}
+}
+function compute(){
+ if(!data||!place||Date.now()-stamp>3*H)return []
+ const now=Date.now(),local=clock(data.timezone),today=local(now).date,days=new Map(),d=data.daily,h=data.hourly
+ const hist=cachedHistory||(cachedHistory=historyAt(place,carp(),local,now))
+ for(let i=0;i<d.time.length;i++){
+  const date=local(1000*d.time[i]+12*H).date
+  if(date<today||days.size>=7)continue
+  const rise=d.sunrise[i],set=d.sunset[i]
+  if(finite(rise)&&finite(set)&&rise<set)days.set(date,{date,rise:rise*1000,set:set*1000,rows:[],hist})
+ }
+ h.time.forEach((sec,i)=>{
+  const ts=sec*1000;if(ts+H<=now||i<3)return
+  const {date,h:hr}=local(ts),g=days.get(date);if(!g)return
+  const v=[h.temperature_2m[i],h.pressure_msl[i],h.pressure_msl[i-3],h.wind_speed_10m[i],h.precipitation[i],h.cloud_cover[i]]
+  if(!v.every(finite))return
+  const [temp,pressure,prev,wind,rain,cloud]=v
+  const row={ts,hr,temp,pressure,dp:pressure-prev,wind,rain,cloud,rise:g.rise,set:g.set}
+  Object.assign(row,score(row,carp(),adjust(hist,Math.floor(hr/4))))
+  g.rows.push(row)
+ })
+ return [...days.values()].filter(g=>g.rows.length).map(g=>({...g,today:g.date===today,best:g.rows.reduce((a,b)=>a.value>=b.value?a:b)}))
+}
+const retry=L('Нет свежего прогноза. Проверьте сеть и обновите.','No fresh forecast. Check your connection and refresh.','Немає свіжого прогнозу. Перевірте мережу й оновіть.')
+const wait=L('Загружаю…','Loading…','Завантажую…')
+const peak=L('Пик','Peak','Пік')
+function paint(align=false){
+ const host=carp()?$('carp'):$('trips-master')
+ if(!host)return
+ let card=host.querySelector('.bite')
+ if(!card){
+  card=document.createElement('button');card.className='bite';card.type='button'
+  if(carp()){const anchor=host.querySelector('.cp-tools,.cp-top');if(!anchor)return;anchor.after(card)}
+  else $('season-box').after(card)
+  card.onclick=()=>{day='';hour=null;fields();app.openModal('bite-modal');paint(true);if(place&&!loading&&Date.now()-stamp>H)load(place)}
+ }
+ let groups=[]
+ try{groups=compute()}catch{data=null;error=retry}
+ const today=groups.find(g=>g.today),best=today?.best,name=place?.name||''
+ const info=loading?wait:error||(!place?pick:best?peak+' '+timeLabel(best.hr)+' · '+name:L('Нет данных на сегодня','No data for today','Немає даних на сьогодні'))
+ card.innerHTML=pic()+'<span class="bf-text"><b>'+label+' · '+esc(T(fish()))+'</b><small>'+esc(info)+'</small></span><span class="bf-val">'+(best?best.value+'%':'›')+'</span>'
+ if(!visible())return
+ $('bf-refresh').disabled=loading
+ const out=$('bf-report')
+ const hint=L('Выберите водоём с точкой на карте или своё местоположение. Для прогноза координаты передаются в Open-Meteo.','Select a mapped water or your location. Coordinates are sent to Open-Meteo for the forecast.','Виберіть водойму з точкою на карті або своє місце. Координати передаються в Open-Meteo для прогнозу.')
+ if(!groups.length){
+  out.innerHTML='<p role="status">'+esc(loading?wait:error||(place?retry:hint))+'</p>'+(!loading?'<button class="btn btn-primary w100" id="bf-gps">'+gps+' · GPS</button>':'')+(!loading&&error?'<p>'+hint+'</p>':'')
+  return
+ }
+ const g=groups.find(x=>x.date===day)||groups[0],x=g.rows.find(r=>r.ts===hour)||g.best
+ day=g.date;hour=x.ts
+ const fmt=(ts,opts)=>new Date(ts).toLocaleString(locale,{...opts,timeZone:data.timezone})
+ const date=ts=>fmt(ts,{weekday:'short',day:'numeric',month:'short'}),tm=ts=>fmt(ts,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+ const idx=Math.floor(x.hr/4),b=g.hist.bins[idx],signed=n=>n>0?'+'+n:String(n)
+ const metric=carp()?L('удилище-ч','rod-h','вудилище-год'):L('ч','h','год')
+ const tips=[[x.light,L('Свет','Light','Світло')],[x.stable,L('Давление','Pressure','Тиск')],[x.temp,L('Температура воздуха','Air temperature','Температура повітря')],[x.breeze,L('Ветер','Wind','Вітер')],[x.rain,L('Осадки','Rain','Опади')],[x.cloud,L('Облачность','Cloud cover','Хмарність')]].filter(t=>t[0]).map(([n,s])=>s+' '+signed(n))
+ const personal=x.delta===null?L('Пока без поправки','No adjustment yet','Поки без поправки'):L('Личная поправка','Personal adjustment','Особиста поправка')+' '+signed(x.delta)
+ const unit=L('м/с','m/s','м/с')
+ out.innerHTML=(error?'<p>'+esc(error)+'</p>':'')+
+ '<div class="bf-hero">'+pic()+'<strong>'+esc(T(fish()))+' · '+timeLabel(x.hr)+'</strong><b>'+x.value+'%</b>'+date(x.ts)+' · '+peak+' '+timeLabel(g.best.hr)+' · '+g.best.value+'%<small>'+L('Индекс условий, не вероятность улова','Conditions index, not catch probability','Індекс умов, не ймовірність улову')+'</small></div>'+
+ '<div class="bf-days">'+groups.map(v=>'<button data-day="'+v.date+'" aria-pressed="'+(v===g)+'">'+fmt(v.rise,{weekday:'short'})+'<br>'+v.date.slice(-2)+'</button>').join('')+'</div>'+
+ '<h3>'+L('По часам','Hourly','За годинами')+'</h3><div class="bf-hours">'+g.rows.map(v=>'<button data-hour="'+v.ts+'" aria-pressed="'+(v===x)+'"><b>'+v.value+'%</b><i style="height:'+v.value+'%"></i>'+timeLabel(v.hr)+'</button>').join('')+'</div>'+
+ '<div class="bf-info">'+Math.round(x.temp)+' °C　'+x.wind.toFixed(1)+' '+unit+'　'+Math.round(x.pressure)+' '+T('гПа')+' ('+signed(+x.dp.toFixed(1))+' '+T('за 3 ч')+')<br>☀ '+tm(g.rise)+' – '+tm(g.set)+' · '+T('осадки')+' '+x.rain+' '+T('мм')+'</div>'+
+ '<h3>'+L('Из чего складывается индекс','How the index adds up','Як формується індекс')+'</h3><p>'+L('База 45','Base 45','База 45')+' · '+tips.join(' · ')+'</p>'+
+ '<strong>'+personal+'</strong><p>'+(place.gps?L('Для персонализации выберите свой водоём.','Choose a saved water for personalisation.','Для персоналізації виберіть свою водойму.'):L('Завершено выездов','Completed trips','Завершено виїздів')+' · '+g.hist.n+'<br>'+timeLabel(idx*4)+' – '+timeLabel((idx+1)*4)+' · '+b.count+' '+T('рыб')+' / '+b.hours.toFixed(1)+' '+metric)+'</p>'+
+ '<details><summary>'+L('Как работает прогноз','How it works','Як працює прогноз')+'</summary><p>'+L('Условная шкала от 1 до 99. На главной показан максимум среди оставшихся часов сегодня. Часы местные для водоёма. Правила приблизительные. Температура воздуха не заменяет температуру воды.','Heuristic scale from 1 to 99. The home card shows the highest remaining score today in local time at the water. Air temperature is not water temperature.','Орієнтовна шкала від 1 до 99. На головній показано максимум серед решти годин сьогодні за часом водойми. Температура повітря не замінює температуру води.')+'</p><p>'+
+ L('Сравниваем улов целевого вида за час в этом интервале со средним на водоёме. Для карпа суммируем время удилищ в воде. Учитываем и нулевые выезды. Нужны 10 завершённых выездов с замером времени, 5 рыб целевого вида, 5 выездов в интервале и по 8 часов в нём и вне его. Поправка до ±12 баллов.','We compare target fish per hour in this block with the water average, using rod-hours for carp. Blanks count. Requires 10 timed trips, 5 target fish, 5 trips in the block and 8 hours both inside and outside it. Adjustment up to ±12 points.','Порівнюємо улов цільового виду за годину в цьому інтервалі із середнім на водоймі. Для коропа враховуємо години вудилищ у воді. Нульові виїзди теж враховуємо. Потрібні 10 завершених виїздів із часом, 5 риб цільового виду, 5 виїздів в інтервалі й по 8 годин у ньому та поза ним. Поправка до ±12 балів.')+'</p></details>'+
+ '<p>'+L('Обновлено','Updated','Оновлено')+' '+tm(stamp)+' · '+esc(data.timezone)+' · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>'
+ const strip=out.querySelector('.bf-hours'),chosen=strip.querySelector('[aria-pressed=true]')
+ strip.scrollLeft=chosen.offsetLeft-strip.firstChild.offsetLeft-strip.clientWidth/2+chosen.offsetWidth/2
+ if(align)modal.querySelector('.sheet-body').scrollTop=0
+}
+async function load(p){
+ cachedHistory=null;const token=++request
+ pending?.abort();pending=new AbortController()
+ const controller=pending
+ if(!p||p.id!==place?.id||p.gps||p.lat!==place?.lat||p.lon!==place?.lon){data=null;stamp=0;day='';hour=null}
+ place=p;error='';loading=!!p
+ saved=p&&!p.gps?p.id:''
+ try{if(saved)localStorage.setItem(key,saved);else localStorage.removeItem(key)}catch{}
+ fields();paint()
+ if(!p)return
+ let timer
+ try{
+  if(p.gps&&!coords(p)){
+   const loc=await app.getGPS()
+   if(token!==request)return
+   p.lat=loc.lat;p.lon=loc.lon
+  }
+  if(!coords(p))throw Error()
+  timer=setTimeout(()=>controller.abort(),12000)
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lon.toFixed(3)+'&hourly=temperature_2m,pressure_msl,wind_speed_10m,precipitation,cloud_cover&daily=sunrise,sunset&timezone=auto&wind_speed_unit=ms&timeformat=unixtime&past_days=1&forecast_days=7'
+  const response=await fetch(url,{signal:controller.signal})
+  if(!response.ok)throw Error()
+  const fresh=await response.json()
+  if(token!==request)return
+  if(!fresh.timezone||!fresh.hourly?.time?.length||!fresh.daily?.time?.length)throw Error()
+  cachedHistory=null;data=fresh;stamp=Date.now()
+ }catch{
+  if(token===request)error=!coords(p)?L('Нет доступа к геопозиции.','Location unavailable.','Геопозиція недоступна.'):data&&stamp>Date.now()-3*H?L('Показан предыдущий прогноз','Showing earlier forecast','Попередній прогноз'):retry
+ }finally{clearTimeout(timer);if(token===request){loading=false;paint(true)}}
+}
+const here=()=>load({gps:true,name:gps})
+$('bf-water').onchange=e=>e.target.value==='gps'?here():load(places().find(p=>'p'+p.id===e.target.value)||null)
+$('bf-refresh').onclick=()=>place?(place.gps?here():load(place)):$('bf-water').focus()
+modal.onclick=e=>{
+ const b=e.target.closest('button')
+ if(e.target===modal||b?.id==='bf-close')return app.closeModal('bite-modal')
+ if(!b)return
+ if(b.id==='bf-gps')return here()
+ if(b.dataset.day){day=b.dataset.day;hour=null;paint()}
+ if(b.dataset.hour){hour=+b.dataset.hour;paint()}
+}
+function sync(){
+ cachedHistory=null
+ if(document.hidden)return
+ if(saved){
+  const p=places().find(x=>x.id===saved)
+  if(p&&(!place||p.lat!==place.lat||p.lon!==place.lon))return load({...p})
+  if(!p&&place)return load(null)
+  if(p)place={...p}
+ }
+ paint()
+}
+document.addEventListener('fd-diary-change',()=>{cachedHistory=null})
+window.FD_BITE={sync}
+sync()
+function tick(){
+ if(document.hidden||!place||loading)return
+ if(Date.now()-stamp>=H&&!error)return load(place)
+ const t=Math.floor(Date.now()/H)
+ if(lastTick!==t){lastTick=t;cachedHistory=null;paint()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();tick()}})
+window.addEventListener('online',()=>{if(place&&error&&!loading)load(place)})
+setInterval(tick,60000)
+})()
+
+</script></body>
 </html>
