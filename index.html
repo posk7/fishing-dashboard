@@ -1128,7 +1128,7 @@ html,body,[data-theme="night"] body,[data-theme="day"] body{background:var(--bg)
           <div class="length-row">
             <label for="c-length">Длина, см <span style="font-weight:500;">(необязательно)</span></label>
             <input id="c-length" class="input num" type="text" inputmode="decimal" placeholder="—" autocomplete="off">
-          </div><div class="length-row"><label for="c-depth" id="depth36"></label><input id="c-depth" class="input num" type="text" inputmode="decimal" placeholder="—" autocomplete="off">
+
           </div>
         </div>
 
@@ -1604,7 +1604,7 @@ function decorate(el){
  el.dataset.w36='1'
  const b=document.createElement('button');b.type='button';b.className='wheel36'
  b.innerHTML='<svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path opacity=".6" d="M7 3h8M7 21h8M5 7h12M5 17h12"/><path d="M3 12h16" stroke-width="3"/></svg>'
- let title=el.closest('label')?.firstChild?.textContent?.trim()||el.getAttribute('aria-label')||(el.id==='c-depth'?T('Глубина, м'):T('Длина, см'))
+ let title=el.closest('label')?.firstChild?.textContent?.trim()||el.getAttribute('aria-label')||T('Длина, см')
  b.setAttribute('aria-label',choose+' · '+title);b.title=choose
  if(el.closest('.weight-display,.length-row,.head17'))el.parentNode.append(b)
  else{
@@ -1615,11 +1615,11 @@ function decorate(el){
 function picker(el,title){
  const d=document.createElement('dialog'),select=el.tagName==='SELECT',k=el.name||el.id.slice(2)
  const kg=k==='weight'||k==='kg',val=Number(el.value.replace(',','.'))||0
- const limit=kg?(el.id?150:500):(k==='length'||k==='fishLength')?400:k==='size'?100:k==='depth'?200:1000
+ const limit=kg?(el.id?150:500):k==='length'?400:k==='size'?100:k==='depth'?200:1000
  const digits=kg?3:1,mul=10**digits,total=Math.max(0,Math.round(val*mul)),initial=Math.min(limit*mul,total)
  d.id='picker36';d.setAttribute('aria-label',title)
  d.innerHTML='<div class="top36"><button type="button" data-cancel>'+T('Отмена')+'</button><b>'+E(title)+'</b><button type="button" data-apply>'+T('Готово')+'</button></div><div class="drums36"></div><output></output>'
- const drums=d.querySelector('.drums36'),wheels=[],unit=kg?T('кг'):(k==='length'||k==='fishLength')?T('см'):k==='size'?T('мм'):T('м')
+ const drums=d.querySelector('.drums36'),wheels=[],unit=kg?T('кг'):k==='length'?T('см'):k==='size'?T('мм'):T('м')
  let changed=false
  function read(){
  const v=wheels.map(w=>w.index)
@@ -1706,7 +1706,7 @@ function carpChart(rows){
  return '<div class="card"><h3>'+T('Улов по месяцам')+'</h3><div class="mut">'+T('До 12 месяцев по дате старта')+'</div>'+chart(months,true)+'</div>'
 }
 function init(){
- const fields='#c-weight,#sk-weight,#c-length,#sk-length,#c-depth,#cp-fields input:is([name=size],[name=depth],[name=distance],[name=weight],[name=kg],[name=fishLength]),.head17 select,#fd20 select:is([data-s=year],[data-s=mo]),#report17 label:nth-child(2) select'
+ const fields='#c-weight,#sk-weight,#c-length,#sk-length,#cp-fields input:is([name=size],[name=depth],[name=distance],[name=weight],[name=kg]),.head17 select,#fd20 select:is([data-s=year],[data-s=mo]),#report17 label:nth-child(2) select'
  const watch=fields+',.tile-v,#carpStats .grid b,.i20metrics b'
  const animate=n=>{
  if(n.tagName==='INPUT'||n.tagName==='SELECT')return decorate(n)
@@ -3466,7 +3466,7 @@ const ART=window.ART;
       $('c-time').value = toLocalInputValue(ex ? ex.time : (trip.status !== 'active' ? (trip.endTime || trip.startTime) : Date.now()));
       $('c-weight').value = ex && ex.weight ? String(ex.weight) : '';
       $('c-weight').classList.remove('invalid'); $('c-length').classList.remove('invalid');
-      $('depth36').textContent=T('Глубина, м');$('c-depth').value=ex?.depth||'';$('c-depth').classList.remove('invalid');$('c-length').value = ex && ex.length ? String(ex.length) : '';
+      $('c-length').value = ex && ex.length ? String(ex.length) : '';
       $('c-note').value = ex ? (ex.note || '') : '';
       /* Предзаполнение: редактируемая → предыдущая рыба (любой рыбалки) */
       var sp = ex ? ex.species : (prev ? prev.species : (state.catches[0] ? state.catches[0].species : ''));
@@ -3494,7 +3494,7 @@ const ART=window.ART;
       var wStr = $('c-weight').value.trim(), lStr = $('c-length').value.trim();
       var badNum = function (v, max) { if (!v) return false; if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(v)) return true; var n = Number(v.split(',').join('.')); return isNaN(n) || n < 0 || n > max; };
       if (badNum(wStr, 150)) { $('c-weight').classList.add('invalid'); toast(T('Вес — число от 0 до 150 кг, например 2,5'), { icon: 'warning' }); haptic(30); try { $('c-weight').focus(); } catch (e) {} return; }
-      if(badNum($('c-depth').value.trim(),200)){$('c-depth').classList.add('invalid');toast(T('Глубина, м')+' · 0–200',{icon:'warning'});return}
+
       if (badNum(lStr, 400)) { $('c-length').classList.add('invalid'); toast(T('Длина — число от 0 до 400 см'), { icon: 'warning' }); haptic(30); return; }
       $('c-weight').classList.remove('invalid'); $('c-length').classList.remove('invalid');
       var sp = cf.species === 'Другое' ? $('c-species-other').value.trim() : cf.species;
@@ -3512,7 +3512,7 @@ const ART=window.ART;
       }
       obj.species = sp || 'Другое';
       obj.weight = parseNum($('c-weight').value);
-      obj.length = parseNum($('c-length').value);if($('c-depth').value.trim())obj.depth=parseNum($('c-depth').value);else delete obj.depth;
+      obj.length = parseNum($('c-length').value);
       obj.rigId = rg.rigId; obj.rigName = rg.rigName;
       if(!ex||ex.rigId!==rg.rigId)obj.rigSnapshot=rigCopy13(rg.rigId,rg.rigName);
       obj.lureType = tk.lureType; obj.colorCategory = tk.colorCategory; obj.color = tk.color; obj.model = tk.model;
@@ -3534,7 +3534,7 @@ if(pb17)D17.party()
         if (addMore) {
           state.editingCatchId = null;
           $('c-time').value = toLocalInputValue(Date.now());
-          $('c-weight').value = ''; $('c-length').value = ''; $('c-depth').value=''; $('c-note').value = '';
+          $('c-weight').value = ''; $('c-length').value = ''; $('c-note').value = '';
           state.catchFormPhotos = [];
           renderThumbs('c-thumbs', state.catchFormPhotos);
           renderSpeciesTiles();
@@ -4099,7 +4099,7 @@ if(pb17)D17.party()
         wrap.innerHTML = swipeDelHtml() + '<div class="swipe-content crow">' + fishIcon(c.species) + '<div class="crow-main">' +
           '<div class="crow-t ellipsis">' + esc(speciesName(c.species)) + (c.weight ? ' · <span class="num">' + UI36.precise(c.weight) + ('</span> ' + T('кг')) : '') + (c.length ? ' · ' + c.length + (' ' + T('см')) : '') +
           (c.quick ? ('<span class="quick-tag">' + T('быстро') + '</span>') : '') + '</div>' +
-          '<div class="crow-s ellipsis">' + formatTime(c.time)+(Number.isFinite(c.depth)?' · '+c.depth+' '+T('м'):'') + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
+          '<div class="crow-s ellipsis">' + formatTime(c.time) + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
           (c.note ? '<div class="crow-n ellipsis">' + esc(c.note) + '</div>' : '') + '</div>' +
           (th ? '<img src="' + th + '" alt="">' : '') + sendBtn9('fish',c.id,true) + '</div>';
         attachSwipe(wrap, {
@@ -4308,7 +4308,7 @@ async function poster13(c,r,art){
 }
 
 function fish9(c,place,gear,carp){
- share9('🐟 '+speciesName(c.species),[c.weight&&'⚖️ '+kg(c.weight),c.length&&'📏 '+c.length+' '+T('см'),Number.isFinite(c.depth)&&'↕️ '+c.depth+' '+T('м'),place&&'📍 '+place,c.time&&'📅 '+(c.mode==='carp'||c.src==='manual'?formatDateFull(c.time).split(' ')[0]:formatDateFull(c.time)),gear&&'🎣 '+gear],carp?ART.carp(c.species):fishIcon(c.species))
+ share9('🐟 '+speciesName(c.species),[c.weight&&'⚖️ '+kg(c.weight),c.length&&'📏 '+c.length+' '+T('см'),place&&'📍 '+place,c.time&&'📅 '+(c.mode==='carp'||c.src==='manual'?formatDateFull(c.time).split(' ')[0]:formatDateFull(c.time)),gear&&'🎣 '+gear],carp?ART.carp(c.species):fishIcon(c.species))
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-send]');if(!b)return
@@ -4781,9 +4781,9 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         ('<div class="footnote">' + T('Все данные хранятся локально на устройстве (IndexedDB). Приложение работает без интернета.') + '</div>');
 
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
-        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.6 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
+        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.6.1 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
-      if (window.Carp) Carp.settings(box);
+      if (window.Carp) Carp.settings(box); updates.mount(box);
 
       var segs = box.querySelectorAll('[data-theme-set]');
       for (var i = 0; i < segs.length; i++) segs[i].onclick = function () { setTheme(this.getAttribute('data-theme-set')); };
@@ -5085,26 +5085,148 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         $('app-manifest').setAttribute('href', URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' })));
       } catch (e) {}
     }
-    function initServiceWorker() {
-      if (!('serviceWorker' in navigator)) return;
-      if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
-      var hadController = !!navigator.serviceWorker.controller, reloading = false;
-      navigator.serviceWorker.register('./sw.js').then(function (reg) {
-        var offer = function (w) {
-          toast(T('Доступна новая версия'), { icon: 'info', duration: 15000, actions: [{ label: T('Обновить'), fn: function () { w.postMessage('skipWaiting'); } }] });
-        };
-        if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-        reg.addEventListener('updatefound', function () {
-          var w = reg.installing;
-          if (w) w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
-        });
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update()['catch'](noop); });
-      })['catch'](noop);
-      navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (!hadController || reloading) return; /* первая установка не перезагружает */
-        reloading = true; location.reload();
-      });
-    }
+    const updates=(()=>{
+      const L=D17.L,sw=navigator.serviceWorker
+      const msg={
+        check:L('Проверить обновления','Check for updates','Перевірити оновлення'),
+        busy:L('Проверяем…','Checking…','Перевіряємо…'),
+        current:L('Установлена последняя версия','You’re up to date','Установлено останню версію'),
+        offline:L('Нет сети. Проверьте подключение и повторите.','You’re offline. Reconnect and try again.','Немає мережі. Перевірте з’єднання й повторіть.'),
+        fail:L('Не удалось проверить обновления. Попробуйте ещё раз.','Unable to check for updates. Try again.','Не вдалося перевірити оновлення. Спробуйте ще раз.'),
+        unavailable:L('Откройте приложение в Safari или Chrome для проверки.','Open the app in Safari or Chrome to check.','Відкрийте застосунок у Safari або Chrome для перевірки.'),
+        ready:L('Требуется обновление','Update required','Потрібне оновлення'),apply:T('Обновить'),
+        reload:L('Перезапустить','Restart','Перезапустити'),
+        active:L('Обновление установлено','Update installed','Оновлення встановлено'),
+        text:L('Дневник перезапустится. Сохранённые рыбалки, фото и снасти останутся на устройстве.','The diary will restart. Saved trips, photos and gear will stay on this device.','Щоденник перезапуститься. Збережені риболовлі, фото й снасті залишаться на пристрої.'),
+        applying:L('Обновляем…','Updating…','Оновлюємо…'),
+        retry:L('Не удалось применить обновление. Попробуйте ещё раз.','Update failed. Try again.','Не вдалося оновити. Спробуйте ще раз.')
+      }
+      const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8.3 8.3 0 0 0-14-4L3.5 9m0-5v5h5M4 14a8.3 8.3 0 0 0 14 4l2.5-3m0 5v-5h-5"/></svg>'
+      let reg,connecting,busy=false,result='',pending,applying=false,restart=false,timer,dialog,manual=false
+      const watched=new WeakSet()
+      const canShow=()=>!document.hidden&&!topModal()&&!document.querySelector('dialog[open]:not(#update23),.modal-backdrop.open,#viewer.open,input:focus,textarea:focus')&&!Object.values(saving).some(Boolean)
+      function draw(){
+        const b=$('check23')
+        if(!b)return
+        b.disabled=busy||applying
+        b.classList.toggle('checking',busy)
+        b.lastElementChild.textContent=applying?msg.applying:restart?msg.reload:pending?msg.apply:busy?msg.busy:msg.check
+        $('status23').textContent=restart?msg.active:pending?msg.ready:result
+      }
+      function mount(box){
+        box.querySelector('.about').insertAdjacentHTML('afterend','<section class="check23"><button id="check23" type="button">'+icon+'<span></span></button><div id="status23" role="status"></div></section>')
+        $('check23').onclick=()=>{if(pending||restart){offer()}else check(true)}
+        draw()
+      }
+      function offer(){
+        draw()
+        if(applying||(!pending&&!restart)||dialog?.open)return
+        if(!canShow()){
+          clearTimeout(timer);if(!document.hidden)timer=setTimeout(()=>offer(),1600);return
+        }
+        const d=document.createElement('dialog')
+        dialog=d;d.id='update23';d.setAttribute('aria-labelledby','title23');d.setAttribute('closedby','none');d.setAttribute('aria-describedby','info24')
+        d.innerHTML='<div class="badge23">'+icon+'</div><div class="copy23"><small></small><h2 id="title23"></h2></div><p id="info24" role="status"></p><div class="actions23"><button type="button" class="apply23"></button></div>'
+        d.querySelector('small').textContent=T('Дневник рыбака')
+        d.querySelector('h2').textContent=restart?msg.active:msg.ready
+        d.querySelector('p').textContent=msg.text
+        const apply=d.querySelector('button')
+        apply.textContent=restart?msg.reload:msg.apply
+        d.oncancel=e=>e.preventDefault()
+        d.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation()}}
+        d.onclose=()=>{d.remove();if(dialog===d&&(pending||restart)&&!applying)offer()}
+        apply.onclick=()=>{
+          if(applying)return
+          if(restart){location.reload();return}
+          const worker=reg?.waiting||pending
+          if(!worker||worker.state==='redundant'){location.reload();return}
+          applying=true;apply.disabled=true;apply.textContent=msg.applying;draw()
+          let timeout
+          const fail=()=>{
+            clearTimeout(timeout)
+            if(!applying||dialog!==d)return
+            applying=false;apply.disabled=false
+            d.querySelector('p').textContent=msg.retry
+            apply.textContent=L('Повторить','Retry','Повторити')
+            draw()
+          }
+          try{timeout=setTimeout(fail,15000);worker.postMessage('skipWaiting')}catch{fail()}
+        }
+        document.body.append(d);d.showModal()
+        if(pending&&!restart&&window.MessageChannel){
+          const port=new MessageChannel()
+          port.port1.onmessage=e=>{
+            if(d.open&&typeof e.data==='string')d.querySelector('small').textContent=T('Версия')+' '+e.data
+            port.port1.close()
+          }
+          setTimeout(()=>port.port1.close(),2000)
+          try{pending.postMessage('getVersion',[port.port2])}catch{}
+        }
+      }
+      function ready(w){
+        if(!w||!reg.active||w===reg.active||w.state!=='installed')return
+        pending=w;result='';offer()
+      }
+      function watch(w){
+        if(!w||watched.has(w))return
+        watched.add(w)
+        w.addEventListener('statechange',()=>{
+          if(w.state==='installed')ready(w)
+          if(w.state==='redundant'&&pending===w&&!applying){pending=null;dialog?.close();draw();setTimeout(()=>ready(reg.waiting),0)}
+        })
+        ready(w)
+      }
+      function connect(){
+        if(reg)return Promise.resolve(reg)
+        if(!connecting)connecting=sw.register('./sw.js',{updateViaCache:'none'}).then(r=>{
+          reg=r;r.addEventListener('updatefound',()=>watch(r.installing))
+          watch(r.installing);watch(r.waiting);return r
+        }).finally(()=>{connecting=null})
+        return connecting
+      }
+      async function check(user){
+        if(!sw||!window.isSecureContext){result=msg.unavailable;draw();return}
+        if(pending||restart){offer();return}
+        if(busy){manual=manual||user;return}
+        if(!navigator.onLine){if(user){result=msg.offline;draw()}return}
+        manual=user;busy=true;result='';draw()
+        let timeout
+        try{
+          const r=await Promise.race([connect().then(async r=>{
+            if(!r.waiting&&!r.installing)await r.update()
+            const w=r.installing
+            if(w)await new Promise((ok,no)=>{
+              function done(){
+                if(w.state==='installing')return
+                w.removeEventListener('statechange',done)
+                if(w.state==='redundant')no(Error('install'));else ok()
+              }
+              w.addEventListener('statechange',done);done()
+            })
+            return r
+          }),new Promise((_,no)=>timeout=setTimeout(()=>no(Error('timeout')),25000))])
+          if(r.waiting)ready(r.waiting)
+          if(manual&&!pending&&!restart)result=r.active?msg.current:msg.fail
+        }catch{if(manual)result=navigator.onLine?msg.fail:msg.offline}
+        finally{clearTimeout(timeout);busy=manual=false;draw()}
+      }
+      function init(){
+        if(!sw||!window.isSecureContext)return
+        let controller=sw.controller
+        sw.addEventListener('controllerchange',()=>{
+          const had=controller;controller=sw.controller
+          if(!controller||controller===had)return
+          if(applying){location.reload();return}
+          if(!had)return
+          pending=null;restart=true;dialog?.close();offer()
+        })
+        connect().catch(noop)
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)check(false)})
+      }
+      return {mount,init}
+    })()
+    function initServiceWorker(){updates.init()}
+
 
     /* =====================================================================
        МОДУЛЬ 23. СОБЫТИЯ
@@ -5663,7 +5785,7 @@ var formCarp=false;
     $('sk-del').style.visibility = ex ? 'visible' : 'hidden';
     $('sk-weight').value = ex ? String(ex.weight||'') : '';
     $('sk-weight').classList.remove('invalid');
-    $('sk-length').value = ex && ex.length ? ex.length : '';
+    $('sk-length').closest('.length-row').style.display=carp?'none':''; $('sk-length').value = ex && ex.length ? ex.length : '';
     var d = ex && ex.time ? new Date(ex.time) : new Date();
     $('sk-date').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     $('sk-place').value = ex ? (ex.place || '') : '';
@@ -7641,7 +7763,7 @@ function home(){
  }).join('');
  }else h+=report([s]);
  h+=label(('' + T("Журнал сессии") + ''));
- h+='<div class="card">'+(s.events.length?s.events.map((e,i)=>({...e,i})).sort((a,b)=>a.time-b.time||a.i-b.i).map(e=>'<div class="row"><div>'+(e.kind==='fish'?cpPic(e.species):'')+'<b>'+esc(e.kind==='fish'?sp9(e.species)+(e.weight?' · '+e.weight.toLocaleString(locale9,{maximumFractionDigits:3})+' '+T('кг'):'')+(Number.isFinite(e.length)?' · '+e.length+' '+T('см'):''):types[e.kind])+'</b><div class="mut">'+(e.kind==='feed'?esc(e.mix)+' · '+num(e.kg)+(' ' + T("кг") + ''):'№'+(e.rod+1)+' · '+descriptor(e.setup||{}))+(e.note?' · '+esc(e.note):'')+'</div>'+(e.kind==='cast'&&e.setup?.gear?('<details class="mut"><summary>' + T("Состав снасти") + '</summary>')+kitInfo(e.setup.gear)+'</details>':'')+'</div><div class="stamp">' +new Date(e.time).toLocaleDateString(locale9,{day:'numeric',month:'short'})+' '+time(e.time)+(e.kind==='fish'?'<br>'+btn('correct',('' + T("Изменить") + ''),'plain',e.i)+'<br>'+btn('fishSend',T('Поделиться'),'plain',e.i):'')+'</div></div>').reverse().join(''):('<p class="mut">' + T("Здесь появятся забросы, закорм и поклёвки.") + '</p>'))+'</div>';
+ h+='<div class="card">'+(s.events.length?s.events.map((e,i)=>({...e,i})).sort((a,b)=>a.time-b.time||a.i-b.i).map(e=>'<div class="row"><div>'+(e.kind==='fish'?cpPic(e.species):'')+'<b>'+esc(e.kind==='fish'?sp9(e.species)+(e.weight?' · '+e.weight.toLocaleString(locale9,{maximumFractionDigits:3})+' '+T('кг'):''):types[e.kind])+'</b><div class="mut">'+(e.kind==='feed'?esc(e.mix)+' · '+num(e.kg)+(' ' + T("кг") + ''):'№'+(e.rod+1)+' · '+descriptor(e.setup||{}))+(e.note?' · '+esc(e.note):'')+'</div>'+(e.kind==='cast'&&e.setup?.gear?('<details class="mut"><summary>' + T("Состав снасти") + '</summary>')+kitInfo(e.setup.gear)+'</details>':'')+'</div><div class="stamp">' +new Date(e.time).toLocaleDateString(locale9,{day:'numeric',month:'short'})+' '+time(e.time)+(e.kind==='fish'?'<br>'+btn('correct',('' + T("Изменить") + ''),'plain',e.i)+'<br>'+btn('fishSend',T('Поделиться'),'plain',e.i):'')+'</div></div>').reverse().join(''):('<p class="mut">' + T("Здесь появятся забросы, закорм и поклёвки.") + '</p>'))+'</div>';
  if(s.events.length&&live)h+=btn('undo',('' + T("Отменить запись ·") + ' ')+types[s.events[s.events.length-1].kind],'wide');
  if(live)h+=history();
  else h+=btn('delete',('' + T("Удалить сессию") + ''),'wide danger');
@@ -7884,14 +8006,14 @@ function bite(s,i){
  const at=Date.now();
  form(('' + T("Поклёвка · №") + '')+(i+1),'<small>'+descriptor(x.setup)+'</small><div class="choices">'+[('' + T("Улов") + ''),('' + T("Сход") + ''),('' + T("Пустая") + '')].map((l,k)=>'<button type="button" aria-pressed="'+(!k)+'" data-outcome="'+['fish','lost','miss'][k]+'">'+l+'</button>').join('')+'</div>'+
  '<div id="cp-fish"><div class="nat-preview" id="cp-preview">'+window.ART.carp('Карп')+'</div><label>'+T('Вид рыбы')+'<select class="input" name="species">'+known9.map(l=>'<option value="'+l+'">'+T(l)+'</option>').join('')+'</select></label>'+
- '<div id="cp-other" hidden>'+field('other',('' + T("Укажите вид") + ''))+'</div>'+number('weight',('' + T("Вес, кг · необязательно") + ''))+number('fishLength',T('Длина, см')+' · '+T('необязательно'))+'</div>'+
+ '<div id="cp-other" hidden>'+field('other',('' + T("Укажите вид") + ''))+'</div>'+number('weight',('' + T("Вес, кг · необязательно") + ''))+'</div>'+
  field('note',('' + T("Заметка") + ''))+('<small>' + T("После улова или схода сделайте новый заброс. При пустой поклёвке таймер продолжится.") + '</small>'),('' + T("Записать") + ''),v=>{
  const kind=$('cp-fields').querySelector('[aria-pressed=true]').dataset.outcome;
  const entry={kind,time:at,rod:i,setup:x.setup,note:v.note.trim()};
  if(kind==='fish'){
   entry.species=v.species==='Другой вид'?v.other.trim():v.species;
   if(!entry.species)throw Error(('' + T("Введите вид рыбы") + ''));
-  entry.weight=decimal(v.weight)||0;if(v.fishLength.trim())entry.length=decimal(v.fishLength);
+  entry.weight=decimal(v.weight)||0;
  }
  s.events.push(entry);commit(s,false,entry.species);
  });
@@ -7910,10 +8032,10 @@ function feed(s){
 }
 function correct(s,i){
  const e=s.events[i];if(!e||e.kind!=='fish')return;
- form(('' + T("Исправить улов") + ''),field('species',('' + T("Вид рыбы") + ''),sp9(e.species),'required')+number('weight',('' + T("Вес, кг") + ''),e.weight||'')+number('fishLength',T('Длина, см'),e.length||'')+field('note',('' + T("Заметка") + ''),e.note||'')+
+ form(('' + T("Исправить улов") + ''),field('species',('' + T("Вид рыбы") + ''),sp9(e.species),'required')+number('weight',('' + T("Вес, кг") + ''),e.weight||'')+field('note',('' + T("Заметка") + ''),e.note||'')+
  ('<small>' + T("Время и комплект текущего заброса сохраняются.") + '</small>'),('' + T("Сохранить") + ''),v=>{
   if(!v.species.trim())throw Error(('' + T("Введите вид рыбы") + ''));
-  e.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim();e.weight=decimal(v.weight)||0;if(v.fishLength.trim())e.length=decimal(v.fishLength);else delete e.length;e.note=v.note.trim();commit(s,false,e.species,e);
+  e.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim();e.weight=decimal(v.weight)||0;e.note=v.note.trim();commit(s,false,e.species,e);
  });
 }
 keys.forEach(k=>$(k).onclick=e=>{
@@ -8836,6 +8958,27 @@ button.flow36{position:relative!important;overflow:hidden;isolation:isolate}
 #picker36{overscroll-behavior-y:contain}
 body:has(#picker36[open]) .sheet-body{touch-action:none}
 @media(max-width:365px){.weight-display .weight-input{font-size:10vw}.head17 select{font-size:13px}.read36>div:not([hidden]){font-size:12px}}
+
+</style><style>
+.check23{margin:-3px 0 24px;text-align:center}
+#check23,#update23 button{appearance:none;display:flex;align-items:center;justify-content:center;gap:10px;border:none;cursor:pointer;font:700 16px/1.2 var(--font);min-height:50px;border-radius:16px;padding:12px}
+#check23{width:100%;background:var(--surface-2);color:var(--accent-text);border:1px solid var(--sep)}
+#check23 svg{width:21px;height:21px;flex:none}
+#status23{font-size:14px;line-height:1.4;color:var(--text-2);min-height:22px;padding-top:8px}
+#update23{position:fixed;inset:auto 0 max(14px,var(--sb));margin:auto;width:min(460px,calc(100% - 24px - var(--sl) - var(--sr)));max-width:none;max-height:calc(100% - var(--st) - var(--sb) - 32px);overflow:auto;border:1px solid var(--sep);background:var(--surface);color:var(--text);border-radius:26px;padding:22px 18px 18px;box-shadow:0 12px 54px #0005;font-family:var(--font)}
+#update23[open]{display:grid;grid-template-columns:52px 1fr;gap:15px 13px;align-items:center}
+#update23::backdrop{background:rgba(6,10,14,.56);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#update23 .badge23{width:52px;height:52px;display:grid;place-items:center;border-radius:17px;background:var(--surface-2);background:color-mix(in srgb,var(--tab-active) 15%,var(--surface));color:var(--tab-active)}
+#update23 svg{width:29px;height:29px}
+#update23 small{display:block;color:var(--accent-text);font-size:12px;font-weight:750;letter-spacing:.045em;text-transform:uppercase;margin-bottom:5px}
+#update23 h2{margin:0;font:800 21px/1.14 var(--font);letter-spacing:-.02em}
+#update23 p{grid-column:1/-1;color:var(--text-2);margin:0;font-size:16px;line-height:1.43}
+#update23 .actions23{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:1fr;margin-top:3px}
+#update23 button{font-size:17px;min-height:54px}
+#update23 .apply23{color:var(--btn-text);background:var(--btn-bg)}
+#update23 button:disabled,#check23:disabled{opacity:.72}
+@media(prefers-reduced-motion:no-preference){#check23.checking svg{animation:rotate23 1s linear infinite}#update23[open]{animation:lift36 .29s ease-out}}
+@keyframes rotate23{to{transform:rotate(360deg)}}
 
 </style></body>
 </html>

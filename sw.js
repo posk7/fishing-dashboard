@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '3.6';
+var VERSION = '3.6.1';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
@@ -23,7 +23,7 @@ self.addEventListener('activate', function (e) {
     return Promise.all(keys.filter(function (k) { return (k.indexOf('fd-core-') === 0 && k !== CORE_CACHE) || ((k.indexOf('fd-map-') === 0 || k.indexOf('fd-tiles-') === 0) && k !== MAP_CACHE && k !== TILE_CACHE); }).map(function (k) { return caches['delete'](k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('message', function (e) { if(e.data==='getVersion' && e.ports[0])e.ports[0].postMessage(VERSION); if (e.data === 'skipWaiting') self.skipWaiting(); });
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
