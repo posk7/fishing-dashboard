@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru" data-theme="night">
 <head>
+  <meta name="fd-build" content="3.6.2">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Дневник рыбака</title>
@@ -1499,7 +1500,7 @@ function reports(c){
  let {state,metrics}=FD_APP,now=Date.now(),out=[]
  if(!c){
  let m=metrics.summarize(state.trips,state.byTrip,{start:null,end:now},{},now)
- for(let t of m.trips)out.push({c,src:t,t:t.startTime,end:t.endTime<=now?t.endTime:null,p:t.location,fish:m.groups[t.id],note:t.note,platform:T(t.platform||''),kits:D17.gear(t,m.groups[t.id],false)})
+ for(let t of m.trips)out.push({c,clockConflict:(state.byTrip[t.id]||[]).some(f=>!metrics.validClock(f,t)),src:t,t:t.startTime,end:t.endTime<=now?t.endTime:null,p:t.location,fish:m.groups[t.id],note:t.note,platform:T(t.platform||''),kits:D17.gear(t,m.groups[t.id],false)})
  }else{
  let seen=new Set()
  for(let s of Carp.sessions){
@@ -1524,7 +1525,7 @@ function csv(rows,fishOnly){
  let g=f.setup?.gear||f.rigSnapshot||FD_APP.state.rigs.find(x=>x.id===f.rigId)||{}
  lines.push(base.concat(date(f.time),T(f.species||'Другое'),f.weight||'',f.length||'',g.name||f.rigName,[g.rodBrand,g.rodModel,g.rodTest,g.rodLen].filter(Boolean).join(' '),[g.reelBrand,g.reelModel,g.reelSize].filter(Boolean).join(' '),g.line,f.setup?.bait||T(f.lureType||''),T(f.color||''),f.model,r.c?f.rod+1:'',f.note,r.c?f.setup?.depth??'':f.depth??''))
  }
- }else lines.push(base.concat(h,fs.length,+!!fs.length,w.length,w.length?w.reduce((s,f)=>s+f.weight,0):'',w.length?w.reduce((s,f)=>Math.max(s,f.weight),0):'',h?fs.length/h:'',[...new Set(fs.map(f=>T(f.species||'Другое')))].join(', '),r.kits.map(k=>k.name).join(', '),r.platform,r.bites,r.effort,r.feed,r.note))
+ }else lines.push(base.concat(h,fs.length,+!!fs.length,w.length,w.length?w.reduce((s,f)=>s+f.weight,0):'',w.length?w.reduce((s,f)=>Math.max(s,f.weight),0):'',h&&!r.clockConflict?fs.length/h:'',[...new Set(fs.map(f=>T(f.species||'Другое')))].join(', '),r.kits.map(k=>k.name).join(', '),r.platform,r.bites,r.effort,r.feed,r.note))
  }
  function cell(x){
  if(typeof x==='number')return String(+x.toFixed(5)).replace('.',FD_I18N.lang==='en'?'.':',')
@@ -1549,7 +1550,7 @@ function exportPanel(save){
  if(reset)year.innerHTML=[...new Set(rows.map(r=>new Date(r.t).getFullYear()))].reverse().map(y=>'<option>'+y+'</option>').join('')+'<option value="all">'+L('Все годы','All years','Усі роки')+'</option>'
  let list=rows.filter(r=>year.value==='all'||new Date(r.t).getFullYear()===+year.value),n=list.reduce((s,r)=>s+r.fish.length,0)
  let wins=list.filter(r=>r.fish.length).length,kg=0,weighed=0,hours=0,timed=0
- for(let r of list){if(r.end>r.t){hours+=(r.end-r.t)/36e5;timed+=r.fish.length}for(let f of r.fish)if(f.weight>0){kg+=f.weight;weighed++}}
+ for(let r of list){if(!r.clockConflict&&r.end>r.t){hours+=(r.end-r.t)/36e5;timed+=r.fish.length}for(let f of r.fish)if(f.weight>0){kg+=f.weight;weighed++}}
  box.innerHTML='<p>'+L('Завершено','Completed','Завершено')+' · '+list.length+' &nbsp; '+T('Поймано')+' · '+n+'</p><p>'+T('Успешность')+' · '+(list.length?Math.round(100*wins/list.length)+'%':'—')+' &nbsp; '+T('Вес, кг')+' · '+(weighed?kg.toFixed(2):'—')+'</p><p>'+T('На воде, ч')+' · '+(hours?hours.toFixed(2):'—')+' &nbsp; '+T('рыб/ч')+' · '+(hours?(timed/hours).toFixed(2):'—')+'</p><p class="footnote">'+L('По дате начала. В таблице выездов одна строка на рыбалку, включая выезды без улова. Вес только по взвешенным.','By start date. One row per trip including blank trips. Weight includes weighed fish only.','За датою початку. Один рядок на виїзд, включно з виїздами без улову. Вага лише зважених риб.')+'</p>'+[L('Все выезды','All trips','Усі виїзди'),T('Весь улов')].map((x,i)=>'<button class="btn w100 '+(i?'btn-secondary':'btn-primary')+'" '+((i?n:list.length)?'':'disabled')+'>'+x+' · CSV</button>').join('')
  box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>UI36.download(b,()=>save('fishing-'+year.value+'-'+pick.value+(i?'-fish':'-trips')+'.csv',csv(list,i),'text/csv;charset=utf-8')))
  }
@@ -2123,18 +2124,21 @@ const ART=window.ART;
       });
     }
     /* Связанные изменения фиксируются или откатываются вместе. */
-    function writeTogether(groups) {
+    function writeTogether(groups, guard) {
       return new Promise(function (resolve, reject) {
         var stores = Object.keys(groups);
+        if(guard)stores=Array.from(new Set(stores.concat(['trips','catches'])));
         var tx = db.transaction(stores, 'readwrite');
         tx.oncomplete = function () { stores.forEach(afterWrite); resolve(); };
         tx.onabort = function () { reject(tx.error || new Error(T('Транзакция прервана (мало места?)'))); };
         try {
-          stores.forEach(function (name) {
+          if(guard)guard(tx,msg=>{reject(Error(msg));tx.abort()});
+          Object.keys(groups).forEach(function (name) {
             var os = tx.objectStore(name), group = groups[name];
             group.items.forEach(function (item) {
-              if (group.remove) os['delete'](item); else os.put(item);
+              if (group.remove) os['delete'](item); else if(group.insertOnly)os.add(item);else os.put(item);
             });
+            if(group.clearJournal)os.delete(journalKey25);
           });
         } catch (e) { tx.abort(); reject(e); }
       });
@@ -2151,6 +2155,34 @@ const ART=window.ART;
       if (blobs.length) groups.photos = { items: blobs };
       return writeTogether(groups);
     }
+    function savedFish25(row){
+      if(row&&typeof row.weight==='string')return {...row,weight:Number(row.weight.replace(',','.'))||0};
+      return row;
+    }
+    function guardedPut(store,obj,before){
+      const record=copy(obj),blobs=[];
+      if(obj.photos)record.photos=obj.photos.map(p=>{
+        if(!p?.blob)return p;
+        blobs.push({id:p.id,blob:p.blob,createdAt:Date.now()});return {id:p.id,thumb:p.thumb};
+      });
+      const groups={[store]:{items:[record]}};
+      if(blobs.length)groups.photos={items:blobs};
+      return writeTogether(groups,(tx,fail)=>{
+        const check=tx.objectStore(store).get(obj.id);
+        check.onsuccess=()=>{
+          if(JSON.stringify((store==='catches'?savedFish25(check.result):check.result)||null)!==JSON.stringify(before||null))return fail(changed25());
+        };
+        if(store==='catches'){
+          const q=tx.objectStore('trips').get(obj.tripId);
+          q.onsuccess=()=>{if(!q.result||!findTrip(obj.tripId)||(!metrics.validClock(obj,q.result)&&(!before||before.time!==obj.time||metrics.validClock(obj,findTrip(obj.tripId)))))fail(changed25())};
+        }else if(before&&(before.startTime!==obj.startTime||before.endTime!==obj.endTime)){
+          const q=tx.objectStore('catches').index('tripId').getAll(obj.id);
+          q.onsuccess=()=>{if(q.result.some(c=>!metrics.validClock(c,obj)))fail(timeConflict25())};
+        }
+      });
+    }
+    function changed25(){return D17.L('Данные изменились. Скопируйте правки и откройте запись заново.','Data changed. Copy your edits and reopen the entry.','Дані змінилися. Скопіюйте правки й відкрийте запис знову.')}
+    function timeConflict25(){return D17.L('Вне этого интервала есть поимки. Проверьте время рыбалки.','Some catches fall outside this interval. Check trip times.','Є улов поза цим інтервалом. Перевірте час риболовлі.')}
     function dbPut(store, obj) {
       if (!obj.photos || !obj.photos.some(function (p) { return p && p.blob; })) return dbWrite(store, [obj]);
       var record = copy(obj), blobs = [];
@@ -2519,7 +2551,7 @@ const ART=window.ART;
               groups[t.id] || !matchTrip(t, f)) return;
           var row = groups[t.id] = [];
           trips.push(t);
-          var valid = Number.isFinite(t.endTime) && t.endTime > t.startTime && t.endTime <= now;
+          var valid = !(byTrip[t.id]||[]).some(c=>c.tripId===t.id&&!validClock(c,t)) && Number.isFinite(t.endTime) && t.endTime > t.startTime && t.endTime <= now;
           (byTrip[t.id] || []).forEach(function (c) {
             if (c.tripId !== t.id || seen.has(c.id) || !matchFish(c, f)) return;
             seen.add(c.id);
@@ -3065,6 +3097,10 @@ const ART=window.ART;
       writeTogether({
         catches: { items: tc.map(function (c) { return c.id; }), remove: true },
         trips: { items: [trip.id], remove: true }
+      },(tx,fail)=>{
+        const q=tx.objectStore('catches').index('tripId').getAll(trip.id);
+        const prior=new Map(tc.map(c=>[c.id,JSON.stringify(c)]));
+        q.onsuccess=()=>{if(q.result.length!==tc.length||q.result.some(c=>prior.get(c.id)!==JSON.stringify(savedFish25(c))))fail(changed25())}
       })
         .then(reloadAllData).then(function () {
           haptic(20);
@@ -3087,7 +3123,7 @@ const ART=window.ART;
         haptic(15);
         renderAll();
         toast(msg || T('Рыба удалена'), { icon: 'trash', actions: [{ label: T('Отменить'), fn: function () {
-          dbPut('catches', saved).then(reloadAllData).then(function () { renderAll(); toast(T('Рыба восстановлена'), { icon: 'undo' }); }).catch(onDbError);
+          guardedPut('catches', saved,null).then(reloadAllData).then(function () { renderAll(); toast(T('Рыба восстановлена'), { icon: 'undo' }); }).catch(onDbError);
         } }] });
       }).catch(onDbError);
     }
@@ -3243,7 +3279,7 @@ const ART=window.ART;
       };
       if (saving.fish) return;
       saving.fish = true;
-      dbPut('catches', obj).then(reloadAllData).then(function () {
+      guardedPut('catches', obj,null).then(reloadAllData).then(function () {
         haptic([25, 40, 25]);
         fishJump(obj.species);
         if (window.FD_WX) window.FD_WX.catchAdded(obj.id);
@@ -3457,7 +3493,7 @@ const ART=window.ART;
     }
     function openCatchModal(trip, ex) {
       if (!trip) return;
-      state.editingCatchId = ex ? ex.id : null;
+      state.editingCatchId = ex ? ex.id : null;cf.before25=ex&&copy(ex);
       cf.tripId = trip.id;
       $('catch-modal-title').textContent = ex ? T('Редактирование') : T('Новая рыба');
       $('catch-save-more-btn').classList.toggle('hidden', !!ex);
@@ -3483,8 +3519,8 @@ const ART=window.ART;
       openModal('catch-modal');
     }
     function stepWeight(d) {
-      var inp = $('c-weight'), v = Math.max(0, Math.round((parseNum(inp.value) + d) * 100) / 100);
-      inp.value = v ? (Math.round(v * 10) === v * 10 ? v.toFixed(1) : v.toFixed(2)) : '';
+      var inp = $('c-weight'), v = Math.max(0, Math.round(parseNum(inp.value)*1000)+Math.round(d*1000))/1000;
+      inp.value = v ? String(v) : '';
       inp.classList.remove('invalid', 'bump');
       inp.offsetHeight;
       inp.classList.add('bump');
@@ -3523,7 +3559,7 @@ const ART=window.ART;
       if (saving.fish) return;
       saving.fish = true;
 const pb17=D17.record(obj,state.catches.concat(D17.manual||[]));
-      dbPut('catches', obj).then(reloadAllData).then(function () {
+      guardedPut('catches', obj,cf.before25).then(reloadAllData).then(function () {
 if(pb17)D17.party()
         haptic(wasEdit ? 15 : [25, 40, 25]);
         if (!addMore) closeModal('catch-modal');
@@ -3532,8 +3568,8 @@ if(pb17)D17.party()
         var n = getTripCatches(obj.tripId).length;
         toast(wasEdit ? T('Сохранено') : catchToast(obj.species, obj.weight, n), { icon: wasEdit ? 'check' : 'fish' });
         if (addMore) {
-          state.editingCatchId = null;
-          $('c-time').value = toLocalInputValue(Date.now());
+          state.editingCatchId = null;cf.before25=null;
+          $('c-time').value = toLocalInputValue(parent.status==='active'?Date.now():obj.time);
           $('c-weight').value = ''; $('c-length').value = ''; $('c-note').value = '';
           state.catchFormPhotos = [];
           renderThumbs('c-thumbs', state.catchFormPhotos);
@@ -3899,7 +3935,7 @@ if(pb17)D17.party()
       $('trip-save-btn').innerHTML = end && end < Date.now() ? ico('check') + T('Добавить рыбалку') : ico('play') + T('Начать рыбалку');
     }
     function openTripModalRaw(ex) {
-      state.editingTripId = ex ? ex.id : null;
+      state.editingTripId = ex ? ex.id : null;tf.before25=ex&&copy(ex);
       $('trip-modal-title').textContent = ex ? T('Редактирование') : T('Новая рыбалка');
       tf.placeId = ex ? (ex.placeId && findPlace(ex.placeId) ? ex.placeId : null) : defaultPlaceId();
       $('t-place-search').value = '';
@@ -3947,6 +3983,9 @@ if(pb17)D17.party()
       if (place && place.lat != null) { obj.lat = place.lat; obj.lon = place.lon; }
       else if (!(ex && ex.lat != null && (ex.placeId || null) === obj.placeId)) { obj.lat = null; obj.lon = null; }
       obj.startTime = start; obj.endTime = end; obj.platform = tf.platform;
+      if(ex&&(start!==ex.startTime||end!==ex.endTime)&&getTripCatches(ex.id).some(c=>!metrics.validClock(c,obj))){
+        setDisc('t-more-wrap','t-more',true);toast(timeConflict25(),{icon:'warning'});return;
+      }
       obj.startRigId = rg.rigId; obj.startRigName = rg.rigName;
       if(!ex||ex.startRigId!==rg.rigId)obj.startRigSnapshot=rigCopy13(rg.rigId,rg.rigName);
       obj.startLureType = tk.lureType; obj.startColorCategory = tk.colorCategory; obj.startColor = tk.color; obj.startModel = tk.model;
@@ -3954,7 +3993,7 @@ if(pb17)D17.party()
       if (ex && (ex.startTime !== obj.startTime || ex.placeId !== obj.placeId)) delete obj.weather;
       if (saving.trip) return;
       saving.trip = true;
-      dbPut('trips', obj).then(reloadAllData).then(function () {
+      guardedPut('trips', obj,tf.before25).then(reloadAllData).then(function () {
         closeModal('trip-modal');
         haptic(ex ? 15 : [20, 50, 20]);
         renderAll();
@@ -4577,7 +4616,8 @@ html+=D17.calendar(false,trips.map(t=>({t:t.startTime,p:t.location,id:t.id,n:sum
           '<div class="record-l">' + ico('trophy') + (T('Рекорд') + '</div><div class="record-v num">') + UI36.precise(mf.weight) + ('<small>' + T('кг') + '</small></div>') +
           '<div class="record-t ellipsis">' + esc(speciesName(mf.species)) + '</div><div class="record-s ellipsis">' + esc([formatDate(mf.time), mt && mt.location, tackleTitle(mf)].filter(Boolean).join(' · ')) + '</div></div></div>';
       }
-html+=D17.details()+'<div class="tiles">'+tileH(summary.weighed?fmt2(summary.mean):'—',T('Среднее, кг'))+tileH(summary.weighed,T('Взвешено'))+tileH(summary.timedFish,T('рыб всего')+' · '+T('С длительностью'))+'</div><div class="footnote">'+T('Вес только по взвешенным. Для рыб/ч взяты выезды с известной длительностью.')+'</div>'
+if(summary.badTime)html+='<p class="mut">'+D17.L('Рыбалки с ошибками времени исключены из расчёта рыб в час.','Trips with inconsistent times are excluded from fish per hour.','Риболовлі з помилками часу виключено з розрахунку риб за годину.')+'</p>';
+      html+=D17.details()+'<div class="tiles">'+tileH(summary.weighed?fmt2(summary.mean):'—',T('Среднее, кг'))+tileH(summary.weighed,T('Взвешено'))+tileH(summary.timedFish,T('рыб всего')+' · '+T('С длительностью'))+'</div><div class="footnote">'+T('Вес только по взвешенным. Для рыб/ч взяты выезды с известной длительностью.')+'</div>'
 if(s.period==='range')html+=comparison(bounds,filters,now)
 
       /* Улов по месяцам */
@@ -4721,7 +4761,8 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
        МОДУЛЬ 21. НАСТРОЙКИ
        ===================================================================== */
     function lastBackup() { return parseInt(localStorage.getItem('fd_last_backup') || '0', 10); }
-    function needBackup() { var last = lastBackup(); return !!(state.trips.length || state.rigs.length) && !(last && Date.now() - last <= 30 * DAY); }
+    function otherRecords(){return [].concat(window.Carp?.sessions||[],window.Carp?.kits||[],window.Carp?.past||[],D17.manual||[],window.FD_SPOTS?.rows||[])}
+    function needBackup() { var last = lastBackup(); return !!(state.trips.length || state.rigs.length || state.catches.length || state.places.length || otherRecords().length) && !(last && Date.now() - last <= 30 * DAY); }
     function dataSizes() {
       var photos = 0, text = 0;
       var measure = function (o) {
@@ -4733,7 +4774,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       state.trips.forEach(measure);
       state.catches.forEach(measure);
       state.places.forEach(measure);
-      state.rigs.forEach(measure);
+      state.rigs.forEach(measure);otherRecords().forEach(measure);
       return { photos: photos, text: text };
     }
     function renderSettings() {
@@ -4781,7 +4822,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         ('<div class="footnote">' + T('Все данные хранятся локально на устройстве (IndexedDB). Приложение работает без интернета.') + '</div>');
 
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
-        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.6.1 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
+        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.6.2 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
       if (window.Carp) Carp.settings(box); updates.mount(box);
 
@@ -4891,7 +4932,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       if(saving.backup)return;
       saving.backup=true;let success=false;UI36.status($('btn-export-json'),0);
       return Promise.resolve().then(async()=>{
-        const [diary,trophies,spots,carp]=await Promise.all([diarySnapshot(),window.FD_TROPHIES.all(),window.FD_SPOTS.all(),window.Carp.snapshot()]);
+        const [diary,trophies,spots,carp]=await locked25(async()=>{await recover25();return Promise.all([diarySnapshot(),window.FD_TROPHIES.all(),window.FD_SPOTS.all(),window.Carp.snapshot()])});
         if(!Array.isArray(trophies)||!Array.isArray(spots))throw Error('Unavailable');
         return [...diary.slice(0,3),trophies,spots,carp,...diary.slice(3)];
       }).then(function (r) {
@@ -4982,42 +5023,111 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       });
     }
     function dataUrlToBlob(u) { return fetch(u).then(function (r) { return r.blob(); }); }
-    function importRecords(store, recs) {
-      var blobs = [];
-      return Promise.all(recs.map(function (rec) {
-        return Promise.all((rec.photos || []).map(function (p) {
-          if (p && p.id && p.full) {
-            return dataUrlToBlob(p.full).then(function (b) { blobs.push({ id: p.id, blob: b, createdAt: Date.now() }); return { id: p.id, thumb: p.thumb }; });
+    // Array key cannot collide with user IDs (strings/numbers). The main transaction
+    // removes the rollback journal in the same commit as the diary and originals.
+    const journalKey25=['fd-import-25'];
+    function locked25(fn){return navigator.locks?navigator.locks.request('fd-import',fn):fn()}
+    async function aux25(part,undo){
+      const conn=await new Promise((ok,no)=>{
+        const req=indexedDB.open(part.name);
+        req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error);
+        req.onupgradeneeded=()=>req.transaction.abort();
+      });
+      try{
+        await new Promise((ok,no)=>{
+          const tx=conn.transaction(part.stores.map(s=>s.name),'readwrite');
+          tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error(changed25()));
+          for(const {name,items} of part.stores){
+            const os=tx.objectStore(name);
+            for(const {before,after} of items){
+              const q=os.get(after.id);
+              q.onsuccess=()=>{
+                const from=undo?after:before,to=undo?before:after;
+                if(JSON.stringify(q.result)!==JSON.stringify(from)){
+                  if(!undo)tx.abort();
+                  return;
+                }
+                if(to)os.put(to);else os.delete(after.id);
+              };
+            }
           }
-          return p;
-        })).then(function (ph) { if (rec.photos) rec.photos = ph; });
-      })).then(function () { return writeRecords(store, recs, blobs); });
-
+        })
+      }finally{conn.close()}
     }
-    function makeImporter() {
-      var cur = getActiveTrip(), hasActive = !!cur, batch = {}, OK = { trips: 1, catches: 1, places: 1, lures: 1, rigs: 1, trophies: 1, spots: 1, carp: 1, carpKits: 1 };
-      var carpRows=[],carpKits=[];
-      var imp = {
-        add: function (s, r) {
-          if (!OK[s] || !r || !r.id || (s === 'catches' && !r.tripId)) return Promise.resolve();
-          if(s==='carp'||s==='carpKits'){(s==='carp'?carpRows:carpKits).push(r);return Promise.resolve();}
-          if (s === 'trips' && r.status === 'active') { /* активной может быть только одна рыбалка */
-            if (hasActive && !(cur && cur.id === r.id)) { r.status = 'finished'; if (!r.endTime) r.endTime = r.startTime; }
-            hasActive = true;
+    async function recover25(){
+      const journal=await dbGet('lures',journalKey25);
+      if(!journal)return;
+      for(const part of journal.parts)await aux25(part,true);
+      await dbDelete('lures',journalKey25);
+      await Promise.all([window.Carp.reload(),window.FD_SPOTS.reload(),window.FD_TROPHIES.refresh()]);
+    }
+    async function photo25(p,photos){
+      if(!p.id)return p;
+      const blob=await dataUrlToBlob(p.full);
+      let id=p.id;
+      for(let n=1;;n++){
+        const existing=photos.get(id)||await dbGet('photos',id);
+        if(!existing){photos.set(id,{id,blob,createdAt:Date.now()});break}
+        if(existing.blob?.size===blob.size){
+          const a=new Uint8Array(await blob.arrayBuffer()),b=new Uint8Array(await existing.blob.arrayBuffer());
+          if(a.every((v,i)=>v===b[i]))break;
+        }
+        id=String(p.id)+'-copy-'+n;
+      }
+      return {id,thumb:p.thumb};
+    }
+    function makeImporter(){
+      const batch=Object.create(null),photos=new Map();
+      async function add(name,row){
+        if(row.photos&&!['spots','trophies','carp','carpKits'].includes(name)){
+          for(let i=0;i<row.photos.length;i++)row.photos[i]=await photo25(row.photos[i],photos);
+        }
+        (batch[name]??=[]).push(row);
+      }
+      async function finish(){
+        const trips=await dbGetAll('trips'),merged=new Map(trips.map(t=>[t.id,t]));
+        for(const t of batch.trips||[])merged.set(t.id,t);
+        if(batch.trips&&[...merged.values()].filter(t=>t.status==='active').length>1)throw Error('spin-active');
+        if(batch.catches?.some(c=>!merged.has(c.tripId)))throw Error('missing-trip');
+        const parts=[];
+        function stage(name,entries){
+          const stores=[];
+          for(const [key,store,prior] of entries){
+            if(!batch[key])continue;
+            const old=new Map(prior.map(o=>[o.id,o]));
+            const items=batch[key].map(row=>{
+              const before=old.get(row.id);
+              const after=name==='FDCarp'?{...row,rev:(before?.rev||0)+1}:row;
+              return {before,after};
+            });
+            stores.push({name:store,items});delete batch[key];
           }
-          (batch[s] = batch[s] || []).push(r);
-          return batch[s].length >= 10 ? imp.flush(s) : Promise.resolve();
-        },
-        flush: function (s) {
-          var l = batch[s]; batch[s] = [];
-          if (!l || !l.length) return Promise.resolve();
-          if (s === 'spots') return window.FD_SPOTS ? window.FD_SPOTS.putMany(l) : Promise.resolve();
-          if (s === 'trophies') return window.FD_TROPHIES && window.FD_TROPHIES.putMany ? window.FD_TROPHIES.putMany(l) : Promise.resolve();
-          return importRecords(s, l);
-        },
-        finish: function () { return Object.keys(batch).reduce(function (p, s) { return p.then(function () { return imp.flush(s); }); }, Promise.resolve()).then(function(){if(carpRows.length||carpKits.length)return window.Carp.putMany(carpRows,carpKits);}); }
-      };
-      return imp;
+          if(stores.length)parts.push({name,stores});
+        }
+        if(batch.carp||batch.carpKits){
+          const [rows,kits]=await window.Carp.snapshot(),all=new Map(rows.map(s=>[s.id,s]));
+          for(const row of batch.carp||[])all.set(row.id,row);
+          if([...all.values()].filter(s=>!s.end).length>1)throw Error('active-conflict');
+          stage('FDCarp',[['carp','sessions',rows],['carpKits','kits',kits]]);
+        }
+        if(batch.spots)stage('FDSpots',[['spots','spots',await window.FD_SPOTS.all()]]);
+        if(batch.trophies)stage('FDTrophies',[['trophies','manual',await window.FD_TROPHIES.all()]]);
+        const groups=Object.fromEntries(Object.entries(batch).map(([name,items])=>[name,{items}]));
+        if(photos.size)groups.photos={items:[...photos.values()],insertOnly:true};
+        if(parts.length){
+          await writeTogether({lures:{items:[{id:journalKey25,parts}],insertOnly:true}});
+          (groups.lures??={items:[]}).clearJournal=true;
+        }
+        try{
+          for(const part of parts)await aux25(part,false);
+          await writeTogether(groups,(tx,fail)=>{
+            const q=tx.objectStore('trips').getAll();
+            q.onsuccess=()=>{if(JSON.stringify(q.result)!==JSON.stringify(trips))fail(changed25())};
+          });
+        }catch(e){if(parts.length)await recover25();throw e}
+        if(parts.length)await Promise.all([window.Carp.reload(),window.FD_SPOTS.reload()]);
+      }
+      return {add,finish};
     }
     function scanChunked(file) {
       var counts = {}, active=[];
@@ -5052,22 +5162,20 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         var c = src.counts, t = c.trips || 0, f = c.catches || 0, rg = c.rigs || 0, tr = c.trophies || 0;
         if (!t && !f && !c.places && !c.lures && !rg && !tr && !c.spots && !c.carp && !c.carpKits) { toast(T('В файле нет данных'), { icon: 'warning' }); return; }
         var what = [t + ' ' + plural(t, F_TRIP), f + ' ' + plural(f, F_FISH), rg + ' ' + plural(rg, F_RIG)];
-        if(c.carpKits)what.push('Комплекты карпа · '+c.carpKits);
-        if (c.carp) what.push('Карповые сессии · ' + c.carp);
+        if(c.carpKits)what.push(D17.L('Карповые комплекты','Carp setups','Коропові комплекти')+' · '+c.carpKits);
+        if (c.carp) what.push(D17.L('Карповые сессии','Carp sessions','Коропові сесії')+' · ' + c.carp);
         if (c.places) what.push(T('Водоёмы') + ' · ' + c.places);
         if (c.spots) what.push(T('Мои точки') + ' · ' + c.spots);
         if (tr) what.push(tr + ' ' + plural(tr, I18N.forms.trophy));
         confirmSheet(TF('Импортировать: {what}? Записи, которые уже есть, будут обновлены, остальные данные не пострадают.', { what: what.join(', ') }), T('Импортировать'), function () {
           toast(T('Импорт…'), { icon: 'importJ', duration: 60000 });
           Promise.resolve().then(async()=>{
-            if(src.active.length){
-              const [existing]=await window.Carp.snapshot();
-              const active=new Set([...src.active,...existing.filter(s=>!s.end).map(s=>s.id)]);
-              if(active.size>1)throw Error('active-conflict');
-            }
-            return src.run(makeImporter());
+            return locked25(async()=>{await recover25();await src.run(makeImporter())});
           }).then(function () { return migratePlaces(true)['catch'](noop); }).then(reloadAllData)
-            .then(function () { renderAll(); if (window.FD_TROPHIES) window.FD_TROPHIES.refresh(); haptic(20); toast(T('Импорт завершён'), { icon: 'check' }); }).catch(e=>{
+            .then(function () { renderAll(); if (window.FD_TROPHIES) window.FD_TROPHIES.refresh().then(()=>{if(state.activeTab==='settings')renderSettings()}); haptic(20); toast(T('Импорт завершён'), { icon: 'check' }); }).catch(async e=>{
+            await reloadAllData().then(renderAll).catch(noop);
+            if(e.message==='spin-active')return toast(D17.L('Две активные рыбалки. Импорт отменён.','Two active trips. Import cancelled.','Дві активні риболовлі. Імпорт скасовано.'),{icon:'warning'});
+            if(e.message==='missing-trip')return toast(D17.L('Для части улова нет рыбалки. Импорт отменён.','Missing trip for a catch. Import cancelled.','Для частини улову немає риболовлі. Імпорт скасовано.'),{icon:'warning'});
             if(e.message==='active-conflict')return toast(D17.L('Две активные карповые сессии. Импорт отменён.','Two active carp sessions. Import cancelled.','Дві активні коропові сесії. Імпорт скасовано.'),{icon:'warning'});
             onDbError(e);
           });
@@ -5206,7 +5314,22 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
             return r
           }),new Promise((_,no)=>timeout=setTimeout(()=>no(Error('timeout')),25000))])
           if(r.waiting)ready(r.waiting)
-          if(manual&&!pending&&!restart)result=r.active?msg.current:msg.fail
+          if(manual&&!pending&&!restart){
+            const w=r.active
+            const version=await new Promise(ok=>{
+              if(!w||!window.MessageChannel)return ok(null)
+              const channel=new MessageChannel()
+              const finish=v=>{clearTimeout(timer);channel.port1.close();ok(v)}
+              const timer=setTimeout(()=>finish(null),2500)
+              channel.port1.onmessage=e=>finish(e.data)
+              try{w.postMessage('getVersion',[channel.port2])}catch{finish(null)}
+            })
+            if(!pending&&!restart){
+              if(version&&version!==document.querySelector('meta[name=fd-build]').content&&w===sw.controller){
+                restart=true;offer()
+              }else result=version&&w===sw.controller?msg.current:msg.fail
+            }
+          }
         }catch{if(manual)result=navigator.onLine?msg.fail:msg.offline}
         finally{clearTimeout(timeout);busy=manual=false;draw()}
       }
@@ -5523,7 +5646,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       for (var i = 0; i < hm.length; i++) hm[i].textContent = formatHM(Date.now() - (+hm[i].getAttribute('data-start')));
     }, 1000);
     requestPersist(); initServiceWorker();
-    openDB().then(function () { return migratePlaces(false)['catch'](noop); }).then(reloadAllData).then(function () {
+    openDB().then(()=>locked25(recover25)).then(function () { return migratePlaces(false)['catch'](noop); }).then(reloadAllData).then(function () {
       setTimeout(gcPhotos, 1500); checkQuota();
       renderAll();
       if (state.activeTab !== 'rigs') renderRigs();
@@ -5807,8 +5930,8 @@ var formCarp=false;
   };
   var steps = modal.querySelectorAll('.wstep'), si;
   for (si = 0; si < steps.length; si++) steps[si].onclick = function () {
-    var v = Math.max(0, Math.round((pn($('sk-weight').value) + parseFloat(this.getAttribute('data-d'))) * 100) / 100);
-    $('sk-weight').value = v ? v.toFixed(2) : '';
+    var v = Math.max(0, Math.round((pn($('sk-weight').value) + parseFloat(this.getAttribute('data-d'))) * 1000) / 1000);
+    $('sk-weight').value = v ? String(v) : '';
     $('sk-weight').classList.remove('invalid'); haptic(6);
   };
   $('sk-weight').addEventListener('input', function () { this.classList.remove('invalid'); });
@@ -7084,7 +7207,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
   }
   var spots = [];
   function loadSpots() { return stx('readonly', function (s) { return s.getAll(); }).then(function (r) { spots = r || []; return spots; }, function () { return spots; }); }
-  window.FD_SPOTS = {
+  window.FD_SPOTS = { get rows(){return spots},reload:loadSpots,
     all: function () { return stx('readonly', function (s) { return s.getAll(); }); },
     putMany: function (list) { return stx('readwrite', function (s) { list.forEach(function (o) { if (o && o.id && o.lat != null) s.put(o); }); }).then(loadSpots); }
   };
@@ -7775,7 +7898,7 @@ function ranking(spans,by,title){
  const high=Math.max(1,rows[0].n);
  return '<details class="card cp-rank" '+(['gear','bait','position'].includes(by)?'open':'')+'><summary>'+title+'</summary>'+
  rows.map(r=>'<div class="cp-result"><b>'+esc(r.title.replace(/Удилище (\d+)/g,rod9))+('</b><p class="mut">' + T("Забросы") + ' ')+r.casts+(' ' + T("· Поклёвки") + ' ')+r.b+(' ' + T("· Улов") + ' ')+r.n+
-  '</p><p class="status">'+duration(r.ms)+(' ' + T("в воде") + '')+(r.ms>=60000?' · '+num(r.n*HOUR/r.ms)+(' ' + T("рыб/ч") + ''):(' ' + T("· менее минуты") + ''))+'</p>'+
+  '</p><p class="status">'+duration(r.ms)+(' ' + T("в воде") + '')+(r.ms>=HOUR?' · '+num(r.n*HOUR/r.ms)+(' ' + D17.L('рыб на удилище-час','fish per rod-hour','риб на вудилище-годину') + ''):(' '+ D17.L('· менее часа','· under an hour','· менше години') + ''))+'</p>'+
   '<div class="line"><i style="width:'+100*r.n/high+'%"></i></div>'+UI36.rodRate(r)+'</div>').join('')+'</details>';
 }
 function report(list,m=summary(list),single=true){
@@ -7784,7 +7907,7 @@ function report(list,m=summary(list),single=true){
  const species=new Map();
  for(const e of fish)species.set(e.species,(species.get(e.species)||0)+1);
  const success=m.n?Math.round(100*m.wins/m.n)+'%':'—';
- const rate=(t,n)=>t>=60000?num(n):'—';
+ const rate=(t,n)=>t>=HOUR?num(n):'—';
  return (m.excluded?('<p role="alert">' + T("Пропущено сессий с ошибками:") + ' ')+m.excluded+'</p>':'')+
  grid([[bites.length,('' + T("Поклёвки") + '')],[bites.filter(e=>e.kind==='lost').length,('' + T("Сходы") + '')],[bites.filter(e=>e.kind==='miss').length,('' + T("Пустые") + '')],
  [m.real==null?'—':Math.round(m.real*100)+'%',('' + T("Реализация") + '')],[w.n?num(w.total/w.n):'—',('' + T("Среднее, кг") + '')],[rate(m.ms,m.perDay),('' + T("Рыб/сутки") + '')]])+
@@ -7797,7 +7920,7 @@ function report(list,m=summary(list),single=true){
  ('<p class="mut">' + T("Среднее по забросам с поклёвкой ·") + ' ')+waits.length+(' ' + T("из") + ' ')+spans.length+('' + T(". Время в формате ч:мин. Пустые забросы входят в удилище-часы.") + '</p></div>')+
  ('<div class="card"><h3>' + T("Состав улова") + '</h3>')+[...species].sort((a,b)=>b[1]-a[1]).map(([k,n])=>'<div class="cp-kv"><span>'+cpPic(k)+esc(sp9(k))+'</span><b>'+n+'</b></div>').join('')+
  ('<div class="mut details">' + T("Взвешено") + ' ')+w.n+(' ' + T("из") + ' ')+fish.length+(' ' + T("· Днём") + ' ')+(fish.length-night)+(' ' + T("· Ночью (22–06)") + ' ')+night+('<br>' + T("Закорм") + ' ')+num(m.kg)+(' ' + T("кг · внесений") + ' ')+m.feeds.length+'</div></div>'+
- ('<p class="mut">' + T("Полосы показывают количество рыб. На коротких сессиях пересчёт на сутки и на час нестабилен. Без замера хотя бы одной минуты скорость не выводится.") + '</p>')+
+ ('<p class="mut">' + D17.L('Полосы показывают улов. Темп за сутки показываем от часа ловли, за удилище-час — от часа работы снастей.','Bars show catches. Daily rates require an hour of fishing and rod rates require one rod-hour.','Смуги показують улов. Добовий темп показуємо від години ловлі, темп за вудилище-годину — від години роботи снастей.') + '</p>')+
  (single?ranking(spans,'position',('' + T("По позициям") + '')):'')+
  ranking(spans,'gear',('' + T("По комплектам") + ''))+ranking(spans,'bait',('' + T("По насадкам") + ''))+ranking(spans,'rig',('' + T("По монтажам") + ''))+
  ranking(spans,'distance',('' + T("По дистанции") + ''))+ranking(spans,'depth',('' + T("По глубине") + ''));
@@ -8082,7 +8205,7 @@ if(a==='pastAdd')return FD_TROPHIES.openCarp()
  if(a==='undo')app.confirmSheet(('' + T("Отменить действие «") + '')+types[s.events[s.events.length-1].kind]+'»?',('' + T("Отменить действие") + ''),()=>{s.events.pop();commit(s)});
  if(a==='end')app.confirmSheet(('' + T("Завершить сессию и остановить все таймеры?") + ''),('' + T("Завершить") + ''),()=>{s.end=Date.now();commit(s)},true);
 });
-window.Carp={visit20(id){selected=id;app.switchTab('carp');render();$('tab-carp').scrollTop=0},start20(name){start();$('cp-form').elements.place.value=name},get ready(){return ready},get past(){return past},setPast(rows){past=rows.filter(x=>x.mode==="carp");if(app.state.activeTab==="carpBest")render()},settings,render,snapshot,valid,validKit,get enabled(){return mode},get sessions(){return sessions},get kits(){return kits},analyse,summary,breakdown,
+window.Carp={reload:load,visit20(id){selected=id;app.switchTab('carp');render();$('tab-carp').scrollTop=0},start20(name){start();$('cp-form').elements.place.value=name},get ready(){return ready},get past(){return past},setPast(rows){past=rows.filter(x=>x.mode==="carp");if(app.state.activeTab==="carpBest")render()},settings,render,snapshot,valid,validKit,get enabled(){return mode},get sessions(){return sessions},get kits(){return kits},analyse,summary,breakdown,
  putMany:async (rows,gear)=>{await write(rows,gear,null,true);render()}};
 FD_TROPHIES.refresh();
 
@@ -8290,6 +8413,7 @@ function historyAt(p,isCarp,local,now){
   const start=isCarp?s.start:s.startTime,end=isCarp?s.end:s.endTime
   if(!finite(start)||!finite(end)||end<=start||end>now||seen.has(s.id)||!isCarp&&s.status==='active')continue
   if(isCarp?(!unique||s.place!==p.name):(s.placeId?s.placeId!==p.id:!unique||s.location!==p.name))continue
+  if(!isCarp&&(st.byTrip[s.id]||[]).some(f=>!FD_APP.metrics.validClock(f,s)))continue
   const m=isCarp?Carp.analyse(s):null
   if(m&&m.problems.length)continue
   const spans=m?m.spans:[{time:start,ms:end-start}]
@@ -8532,7 +8656,7 @@ function rank(list,get,id){
 }
 function aggregate(list){
  const catches=list.flatMap(r=>r.fish),w=catches.filter(f=>Number.isFinite(f.weight)&&f.weight>0),max=w.reduce((n,f)=>Math.max(n,f.weight),0),best=w.filter(f=>f.weight===max)
- const timed=list.filter(r=>r.end>r.t),h=sum(timed,r=>(r.end-r.t)/H),n=catches.length,leaders=rank(catches,bait),species=rank(catches,fishName),wins=list.filter(r=>r.fish.length).length
+ const timed=list.filter(r=>!r.clockConflict&&r.end>r.t),h=sum(timed,r=>(r.end-r.t)/H),n=catches.length,leaders=rank(catches,bait),species=rank(catches,fishName),wins=list.filter(r=>r.fish.length).length
  const b=sum(list,r=>r.bites||0),eff=sum(list,r=>r.effort||0)
  return {list,catches,n,w,max,best,h,timed,per:h?sum(timed,r=>r.fish.length)/h:null,wins,b,eff,leaders,species,total:w.length?sum(w,f=>f.weight):null,missing:n-sum(leaders,x=>x.n),places:rank(list,r=>waters.get(r.water)?.name,r=>r.water)}
 }
@@ -8736,7 +8860,7 @@ function yearly(m){
  deck.push({name:fav,img:main,lines:[[T('Водоём'),p.name],[visit,p.n],[catchN,a.n],[hours,a.timed.length?fmt(a.h):'—'],[success,pct(a.wins,p.n)],[top,winner(a.leaders)]]})
  }
  deck.push({name:gearLabel,img:ART.EMPTY.combo(),lines:[[top,leader],[catchN,m.leaders[0]?.n??'—'],[L('На трофей','Big fish bait','На трофей'),trophyBaits],[L('Чаще в деле','Most used','Найчастіше'),winner(gear)],...(!carp?[[T('Цвет'),winner(colors)]]:[]),[count,newBests]]})
- if(carp)deck.push({name:T('Карпфишинг'),img:ART.carp('Карп'),lines:[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)],[T('Удилища в воде суммарно'),fmt(m.eff)+' '+T('ч')],[T('Рыб на удилище-час'),m.eff?fmt(m.n/m.eff):'—'],...[10,15,20].map(v=>[T('Карп')+' '+v+'+ '+T('кг'),m.w.filter(f=>f.species==='Карп'&&f.weight>=v).length])]})
+ if(carp)deck.push({name:T('Карпфишинг'),img:ART.carp('Карп'),lines:[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)],[T('Удилища в воде суммарно'),fmt(m.eff)+' '+T('ч')],[T('Рыб на удилище-час'),m.eff>=1?fmt(m.n/m.eff):'—'],...[10,15,20].map(v=>[T('Карп')+' '+v+'+ '+T('кг'),m.w.filter(f=>f.species==='Карп'&&f.weight>=v).length])]})
  if(previous.list.length)deck.push({name:(year-1)+' → '+year,img:main,lines:[[visit,duo(m.list.length,previous.list.length)],[catchN,duo(m.n,previous.n)],[hours,duo(m.timed.length?fmt(m.h):'—',previous.timed.length?fmt(previous.h):'—')],[weight,duo(fmt(m.total),fmt(previous.total))],[rate,duo(fmt(m.per),fmt(previous.per))],[record,duo(fmt(m.max||null),fmt(previous.max||null))],...(period?[[L('До','Through','До'),day(Date.now())]]:[])]})
  if(format==='poster')deck=[{name:deck[0].name,img:main,lines:[...deck[0].lines,[T('Взвешено'),m.w.length+'/'+m.n],[count,newBests],...(!hidden?[[fav,winner(places)]]:[]),...(carp?[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)]]:[])]}]
  slide=Math.min(slide,deck.length-1)

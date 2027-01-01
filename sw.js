@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '3.6.1';
+var VERSION = '3.6.2';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
@@ -13,7 +13,10 @@ function trimTiles(c) { return c.keys().then(function (k) { if (k.length > TILE_
 self.addEventListener('install', function (e) {
   var fresh = function (u) { return new Request(u, { cache: 'reload' }); }; /* мимо HTTP-кэша GitHub Pages */
   e.waitUntil(caches.open(CORE_CACHE).then(function (c) {
-    return c.addAll(CORE.map(fresh)).then(function () {
+    return fetch(fresh('./')).then(async res=>{
+      if(!res.ok||new URL(res.url).origin!==location.origin||!(await res.clone().text()).includes('<meta name="fd-build" content="'+VERSION+'">'))throw Error('build mismatch');
+      await Promise.all(CORE.map(path=>c.put(path,res.clone())));
+    }).then(function () {
       return Promise.all(VENDOR.map(function (u) { return c.add(fresh(u))['catch'](function () {}); }));
     });
   }));
