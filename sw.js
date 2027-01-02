@@ -1,6 +1,6 @@
 'use strict';
 /* Меняйте VERSION при каждом релизе index.html: так устройства узнают об обновлении */
-var VERSION = '3.8.5';
+var VERSION = '3.8.8';
 var CORE_CACHE = 'fd-core-' + VERSION;
 var CORE = ['./', './index.html'];
 var VENDOR = ['./duo-v3-180.png','./duo-v3-192.png','./duo-v3-512.png'];
