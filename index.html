@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru" data-theme="night">
 <head>
-  <meta name="fd-build" content="3.8.8">
+  <meta name="fd-build" content="3.9.0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Дневник рыбака</title>
@@ -435,7 +435,7 @@
     .action-sheet { width: 100%; max-width: 480px; padding: 0 8px calc(8px + var(--sb)); transform: translateY(110%); transition: transform .38s var(--spring); }
     .modal-backdrop.shown .action-sheet { transform: none; }
     .as-group { background: var(--surface); border-radius: 16px; overflow: hidden; margin-bottom: 8px; }
-    .as-title { padding: 14px 18px; font-size: 14px; color: var(--text-2); text-align: center; border-bottom: .5px solid var(--sep); line-height: 1.4; font-weight: 500; }
+    .as-title { max-height:45vh;overflow-y:auto;overflow-wrap:anywhere; padding: 14px 18px; font-size: 14px; color: var(--text-2); text-align: center; border-bottom: .5px solid var(--sep); line-height: 1.4; font-weight: 500; }
     .as-btn { display: block; width: 100%; min-height: 58px; background: none; border: none; font-size: 19px; font-weight: 600; color: var(--accent-text); cursor: pointer; }
     .as-btn + .as-btn { border-top: .5px solid var(--sep); }
     .as-btn.danger { color: var(--danger-text); }
@@ -1169,7 +1169,9 @@ details.route38 summary{padding:0}
             <button type="button" id="c-photo-btn" class="btn btn-secondary w100"><span class="ico" data-icon="camera"></span><span class="lbl">Добавить фото</span></button>
             <div id="c-thumbs" class="thumbs-row"></div>
             <div class="sub-label">Время поимки</div>
+<select class="input" id="precision39"></select>
             <input id="c-time" class="input" type="datetime-local">
+<small id="time-note39"></small>
             <div class="sub-label">Заметка</div>
             <textarea id="c-note" class="textarea" placeholder="Глубина, проводка…"></textarea>
           </div>
@@ -1553,9 +1555,31 @@ function party(){
  motion.addEventListener?.('change',stop)
  frame=requestAnimationFrame(paint)
 }
+
+// Canonical keys are for comparisons only. Keep the original text in the diary.
+function species(s){
+ const v=String(s||'').trim().replace(/\s+/g,' ').toLowerCase().replaceAll('ё','е')
+ return v?v[0].toUpperCase()+v.slice(1):'Другое'
+}
+function mass(f){
+ const v=f?.weight,n=typeof v==='string'&&/^\d+([.,]\d+)?$/.test(v.trim())?Number(v.replace(',','.')):v
+ return Number.isFinite(n)&&n>0?n:0
+}
+function better(f,b){
+ return !!mass(f)&&(!mass(b)||mass(f)>mass(b)||mass(f)===mass(b)&&(f.time||Infinity)<(b.time||Infinity))
+}
 function record(f,rows){
- const key=s=>String(s||'Другое').trim().toLowerCase().replaceAll('ё','е')
- return !!f?.species&&f.species!=='Другое'&&f.weight>0&&!rows.some(x=>key(x.species)===key(f.species)&&x.weight>=f.weight)
+ const sp=species(f?.species)
+ return sp!=='Другое'&&mass(f)>0&&!rows.some(x=>species(x.species)===sp&&mass(x)>=mass(f))
+}
+const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone
+const clocks=new Map()
+function hour(f){
+ if(f.zone39)try{
+ if(!clocks.has(f.zone39))clocks.set(f.zone39,new Intl.DateTimeFormat('en-GB',{timeZone:f.zone39,hour:'2-digit',hourCycle:'h23'}))
+ return +clocks.get(f.zone39).format(f.time)%24
+ }catch{}
+ return new Date(f.time).getHours()
 }
 let drag
 document.addEventListener('pointerdown',e=>{
@@ -1608,9 +1632,9 @@ function csv(rows,fishOnly){
  if(fishOnly){
  for(let f of fs){
  let g=f.setup?.gear||f.rigSnapshot||FD_APP.state.rigs.find(x=>x.id===f.rigId)||{}
- if(!r.c)base[3]=(FD_APP.metrics.at(r.src,f.time)?.location??(r.src.legs38?'':r.p));lines.push(base.concat(date(f.time),T(f.species||'Другое'),f.weight||'',f.length||'',g.name||f.rigName,[g.rodBrand,g.rodModel,g.rodTest,g.rodLen].filter(Boolean).join(' '),[g.reelBrand,g.reelModel,g.reelSize].filter(Boolean).join(' '),g.line,f.setup?.bait||T(f.lureType||''),T(f.color||''),f.model,r.c?f.rod+1:'',f.note,r.c?f.setup?.depth??'':f.depth??'',r.c?'':FD_APP.metrics.at(r.src,f.time)?.spot||''))
+ if(!r.c)base[3]=(FD_APP.metrics.at(r.src,f.time)?.location??(r.src.legs38?'':r.p));lines.push(base.concat((f.approx39?'≈ '+date(f.approx39):date(f.time)),T(f.species||'Другое'),f.weight||'',f.length||'',g.name||f.rigName,[g.rodBrand,g.rodModel,g.rodTest,g.rodLen].filter(Boolean).join(' '),[g.reelBrand,g.reelModel,g.reelSize].filter(Boolean).join(' '),g.line,f.setup?.bait||T(f.lureType||''),T(f.color||''),f.model,r.c?f.rod+1:'',f.note,r.c?f.setup?.depth??'':f.depth??'',r.c?'':FD_APP.metrics.at(r.src,f.time)?.spot||''))
  }
- }else lines.push(base.concat(h,fs.length,+!!fs.length,w.length,w.length?w.reduce((s,f)=>s+f.weight,0):'',w.length?w.reduce((s,f)=>Math.max(s,f.weight),0):'',h&&!r.clockConflict?fs.length/h:'',[...new Set(fs.map(f=>T(f.species||'Другое')))].join(', '),r.kits.map(k=>k.name).join(', '),r.platform,r.bites,r.effort,r.feed,r.note,!r.c&&h!=null?(r.end-r.t-r.net)/36e5:'',r.c&&r.effort>=1?fs.length/r.effort:''))
+ }else lines.push(base.concat(h,fs.length,+!!fs.length,w.length,w.length?w.reduce((s,f)=>s+mass(f),0):'',w.length?w.reduce((s,f)=>Math.max(s,f.weight),0):'',h>=1&&!r.clockConflict?fs.length/h:'',[...new Set(fs.map(f=>T(f.species||'Другое')))].join(', '),r.kits.map(k=>k.name).join(', '),r.platform,r.bites,r.effort,r.feed,r.note,!r.c&&h!=null?(r.end-r.t-r.net)/36e5:'',r.c&&r.effort>=1?r.spans.reduce((n,x)=>n+(x.ms>0?x.fish:0),0)/r.effort:''))
  }
  function cell(x){
  if(typeof x==='number')return String(+x.toFixed(5)).replace('.',FD_I18N.lang==='en'?'.':',')
@@ -1635,14 +1659,20 @@ function exportPanel(save){
  if(reset)year.innerHTML=[...new Set(rows.map(r=>new Date(r.t).getFullYear()))].reverse().map(y=>'<option>'+y+'</option>').join('')+'<option value="all">'+L('Все годы','All years','Усі роки')+'</option>'
  let list=rows.filter(r=>year.value==='all'||new Date(r.t).getFullYear()===+year.value),n=list.reduce((s,r)=>s+r.fish.length,0)
  let wins=list.filter(r=>r.fish.length).length,kg=0,weighed=0,hours=0,timed=0
- for(let r of list){if(!r.clockConflict&&r.end>r.t){hours+=(r.net??(r.end-r.t))/36e5;timed+=r.fish.length}for(let f of r.fish)if(f.weight>0){kg+=f.weight;weighed++}}
- box.innerHTML='<p>'+L('Завершено','Completed','Завершено')+' · '+list.length+' &nbsp; '+T('Поймано')+' · '+n+'</p><p>'+T('Успешность')+' · '+(list.length?Math.round(100*wins/list.length)+'%':'—')+' &nbsp; '+T('Вес, кг')+' · '+(weighed?kg.toFixed(2):'—')+'</p><p>'+T('На воде, ч')+' · '+(hours?hours.toFixed(2):'—')+' &nbsp; '+T('рыб/ч')+' · '+(hours?(timed/hours).toFixed(2):'—')+'</p><p class="footnote">'+L('По дате начала. В таблице выездов одна строка на рыбалку, включая выезды без улова. Вес только по взвешенным.','By start date. One row per trip including blank trips. Weight includes weighed fish only.','За датою початку. Один рядок на виїзд, включно з виїздами без улову. Вага лише зважених риб.')+'</p>'+[L('Все выезды','All trips','Усі виїзди'),T('Весь улов')].map((x,i)=>'<button class="btn w100 '+(i?'btn-secondary':'btn-primary')+'" '+((i?n:list.length)?'':'disabled')+'>'+x+' · CSV</button>').join('')
+ for(let r of list){if(!r.clockConflict&&r.end>r.t){hours+=(r.net??(r.end-r.t))/36e5;timed+=r.fish.length}for(let f of r.fish)if(f.weight>0){kg+=mass(f);weighed++}}
+ box.innerHTML='<p>'+L('Завершено','Completed','Завершено')+' · '+list.length+' &nbsp; '+T('Поймано')+' · '+n+'</p><p>'+T('Успешность')+' · '+(list.length?Math.round(100*wins/list.length)+'%':'—')+' &nbsp; '+T('Вес, кг')+' · '+(weighed?kg.toFixed(2):'—')+'</p><p>'+T('На воде, ч')+' · '+(hours?hours.toFixed(2):'—')+' &nbsp; '+T('рыб/ч')+' · '+(hours>=1?(timed/hours).toFixed(2):'—')+'</p><p class="footnote">'+L('По дате начала. В таблице выездов одна строка на рыбалку, включая выезды без улова. Вес только по взвешенным.','By start date. One row per trip including blank trips. Weight includes weighed fish only.','За датою початку. Один рядок на виїзд, включно з виїздами без улову. Вага лише зважених риб.')+'</p>'+[L('Все выезды','All trips','Усі виїзди'),T('Весь улов')].map((x,i)=>'<button class="btn w100 '+(i?'btn-secondary':'btn-primary')+'" '+((i?n:list.length)?'':'disabled')+'>'+x+' · CSV</button>').join('')
  box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>UI36.download(b,()=>save('fishing-'+year.value+'-'+pick.value+(i?'-fish':'-trips')+'.csv',csv(list,i),'text/csv;charset=utf-8')))
  }
  pick.onchange=()=>paint(true);year.onchange=()=>paint(false);paint(true);FD_APP.openModal(d.id)
 }
 function locked(n){return n?L('Поймана без взвешивания','Caught but not weighed','Спіймано без зважування'):T('ещё не поймана')}
-return {waterArt,carpGear,locked,record,party,details,calendar,exportPanel,csv,reports,L}
+let lastTileError=0
+function tileError(){
+ if(Date.now()-lastTileError<30000)return
+ lastTileError=Date.now()
+ FD_APP.toast(L('Часть карты недоступна. Без сети видны только сохранённые участки.','Some tiles are unavailable. Only cached areas work offline.','Частина мапи недоступна. Без мережі видно лише збережені ділянки.'))
+}
+return {tileError,species,mass,better,zone,hour,waterArt,carpGear,locked,record,party,details,calendar,exportPanel,csv,reports,L}
 })()
 ;window.UI36=(()=>{
 const L=D17.L, $=id=>document.getElementById(id), E=x=>FD_APP.esc(String(x)),reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1966,7 +1996,7 @@ function rodRate(r){
 function bites(events){
  if(!events.length)return ''
  const rows=Array.from({length:6},()=>[0,0])
- for(const b of events){let row=rows[Math.floor(new Date(b.time).getHours()/4)];row[0]++;if(b.kind==='fish')row[1]++}
+ for(const b of events){let row=rows[Math.floor(D17.hour(b)/4)];row[0]++;if(b.kind==='fish')row[1]++}
  const high=Math.max(...rows.map(r=>r[0]))
  return '<div class="card bites36"><h3>'+L('Поклёвки по часам','Bites by time','Клювання за часом')+'</h3><div class="mut">'+T('Поймано')+' / '+T('Поклёвки')+'</div>'+rows.map(([n,w],i)=>'<div><span>'+String(i*4).padStart(2,'0')+'–'+String(i*4+4).padStart(2,'0')+'</span><div class="line"><i style="width:'+100*n/high+'%"><em style="width:'+(n?100*w/n:0)+'%"></em></i></div><b>'+w+' / '+n+'</b></div>').join('')+'<small class="mut">'+L('Золотым отмечены поимки. Время ловли по часам не учтено.','Gold shows catches. No correction for time fished.','Золотим позначено улов. Час лову за годинами не враховано.')+'</small></div>'
 }
@@ -2352,7 +2382,7 @@ const ART=window.ART;
       return (k ? ICONS.lure[k] : ICONS.lure.generic)(colorHex(colorName), p);
     }
 
-    function platformIcon(pl, p) { return pl === 'С берега' ? ICONS.platform.shore(p) : ICONS.platform.boat(p); }
+    function platformIcon(pl, p) { return !pl?'':pl === 'С берега' ? ICONS.platform.shore(p) : ICONS.platform.boat(p); }
 
     function initStaticIcons() {
       var els = document.querySelectorAll('[data-icon]');
@@ -2385,6 +2415,47 @@ const ART=window.ART;
       });
     }
     /* Связанные изменения фиксируются или откатываются вместе. */
+    // Read guards are queued before writes in the same IndexedDB transaction.
+    function expectRow(tx,fail,name,row){
+      const q=tx.objectStore(name).get(row.id);
+      q.onsuccess=()=>{
+        const current=name==='catches'?savedFish25(q.result):q.result;
+        if(!current||JSON.stringify(current)!==JSON.stringify(row))fail(changed25());
+      };
+    }
+    function requireIdle(tx,fail){
+      const q=tx.objectStore('trips').getAll();
+      q.onsuccess=()=>{if(q.result.some(t=>t.status==='active'))fail(T('Уже идёт другая рыбалка'))};
+    }
+    // A reference edit must never replay a stale trip or a stale catch.
+    function editCatalog(name,prior,next,updateTrips,updateCatches,remove){
+      const groups={[name]:{items:next?[next]:[],insertOnly:!prior}};
+      return writeTogether(groups,(tx,fail)=>{
+        if(prior)expectRow(tx,fail,name,prior);
+        if(remove&&name==='places'&&!next){
+          const trips=tx.objectStore('trips').getAll();
+          trips.onsuccess=()=>{
+            if(trips.result.some(t=>t.placeId===remove.id||t.legs38?.some(leg=>leg.placeId===remove.id)))fail(changed25());
+          };
+        }
+        if(remove){
+          expectRow(tx,fail,name,remove);
+          tx.objectStore(name).delete(remove.id);
+        }
+        function edit(store,apply){
+          if(!apply)return;
+          const q=tx.objectStore(store).openCursor();
+          q.onsuccess=()=>{
+            const cur=q.result;
+            if(!cur)return;
+            const row=cur.value;
+            if(apply(row))cur.update(row);
+            cur.continue();
+          };
+        }
+        edit('trips',updateTrips);edit('catches',updateCatches);
+      });
+    }
     function writeTogether(groups, guard) {
       return new Promise(function (resolve, reject) {
         var stores = Object.keys(groups);
@@ -2413,7 +2484,7 @@ const ART=window.ART;
     function writeRecords(store, records, blobs) {
       var groups = {};
       groups[store] = { items: records };
-      if (blobs.length) groups.photos = { items: blobs };
+      if (blobs.length) groups.photos = { items: blobs, insertOnly:true };
       return writeTogether(groups);
     }
     function savedFish25(row){
@@ -2427,18 +2498,19 @@ const ART=window.ART;
         blobs.push({id:p.id,blob:p.blob,createdAt:Date.now()});return {id:p.id,thumb:p.thumb};
       });
       const groups={[store]:{items:[record]}};
-      if(blobs.length)groups.photos={items:blobs};
+      if(blobs.length)groups.photos={items:blobs,insertOnly:true};
       return writeTogether(groups,(tx,fail)=>{
+        if(store==='trips'&&obj.status==='active'&&before?.status!=='active')requireIdle(tx,fail);
         const check=tx.objectStore(store).get(obj.id);
         check.onsuccess=()=>{
           if(JSON.stringify((store==='catches'?savedFish25(check.result):check.result)||null)!==JSON.stringify(before||null))return fail(changed25());
         };
         if(store==='catches'){
           const q=tx.objectStore('trips').get(obj.tripId);
-          q.onsuccess=()=>{if(!q.result||!findTrip(obj.tripId)||(!metrics.validClock(obj,q.result)&&(!before||before.time!==obj.time||metrics.validClock(obj,findTrip(obj.tripId)))))fail(changed25())};
-        }else if(before&&(before.startTime!==obj.startTime||before.endTime!==obj.endTime)){
+          q.onsuccess=()=>{if(!q.result||!findTrip(obj.tripId)||(obj.time!=null&&!metrics.validClock(obj,q.result)&&(!before||before.time!==obj.time||metrics.validClock(obj,findTrip(obj.tripId)))))fail(changed25())};
+        }else if(before&&(before.status!==obj.status||before.startTime!==obj.startTime||before.endTime!==obj.endTime)){
           const q=tx.objectStore('catches').index('tripId').getAll(obj.id);
-          q.onsuccess=()=>{if(q.result.some(c=>!metrics.validClock(c,obj)))fail(timeConflict25())};
+          q.onsuccess=()=>{if(q.result.some(c=>c.time!=null&&!metrics.validClock(c,obj)))fail(timeConflict25())};
         }
       });
     }
@@ -2454,7 +2526,6 @@ const ART=window.ART;
       });
       return writeRecords(store, [record], blobs).then(function () { obj.photos = record.photos; });
     }
-    function dbDelete(store, ids) { return dbWrite(store, [].concat(ids), 'delete'); }
     function dbGet(store, id) {
       return new Promise(function (resolve, reject) {
         var r = db.transaction(store, 'readonly').objectStore(store).get(id);
@@ -2503,32 +2574,7 @@ const ART=window.ART;
         }
       })['catch'](noop);
     }
-    /* Удаляем только осиротевшие фото старше суток; ссылки читаем из БД, а не из state */
-    function gcPhotos() {
-      const stores=['trips','catches','lures','rigs','places'];
-      const tx=db.transaction([...stores,'photos'],'readwrite'), used=new Set();
-      let pending=stores.length;
-      const count=tx.objectStore('photos').count();
-      count.onsuccess=()=>{if(count.result)stores.forEach(name=>read(name))};
-      function read(name,range){
-        const q=tx.objectStore(name).getAll(range,200);
-        q.onsuccess=()=>{
-          for(const row of q.result){
-            for(const p of row.photos||[])if(p?.id)used.add(p.id);
-            if(row.photo?.id)used.add(row.photo.id);
-          }
-          if(q.result.length===200)return read(name,IDBKeyRange.lowerBound(q.result[199].id,true));
-          if(--pending)return;
-          const images=tx.objectStore('photos').openCursor();
-          images.onsuccess=()=>{
-            const img=images.result;if(!img)return;
-            const created=img.value.createdAt;
-            if(!used.has(img.key)&&Number.isFinite(created)&&created>0&&Date.now()-created>DAY)img.delete();
-            img.continue();
-          };
-        };
-      }
-    }
+    // Retain original blobs. A missing reference can be temporary during undo or recovery.
     // Запоздалый GPS/прогноз не должен возвращать удалённую запись или старый вес.
     function patchStored(store, id, update) {
       return new Promise(function (resolve,reject) {
@@ -2574,12 +2620,14 @@ const ART=window.ART;
       return new Promise(function (resolve, reject) {
         var url = (window.URL || window.webkitURL).createObjectURL(file), img = new Image();
         img.onload = function () {
+          try {
           var thumb = resizeToDataUrl(img, PHOTO_THUMB_SIDE, PHOTO_THUMB_Q);
           resizeToBlob(img, PHOTO_FULL_SIDE, PHOTO_FULL_Q, function (blob) {
             URL.revokeObjectURL(url);
-            if (!blob) { reject(new Error(T('Ошибка сжатия'))); return; }
+            if (!blob?.size||!thumb.startsWith('data:image/')) { reject(new Error(T('Ошибка сжатия'))); return; }
             resolve({ id: uid(), blob: blob, thumb: thumb });
           });
+          }catch(e){URL.revokeObjectURL(url);reject(e)}
         };
         img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(T('Ошибка чтения изображения'))); };
         img.src = url;
@@ -2612,17 +2660,34 @@ const ART=window.ART;
         if (epoch===viewerEpoch && r && r.blob && $('viewer').classList.contains('open')) setViewerUrl(URL.createObjectURL(r.blob));
       })['catch'](noop);
     }
-    function processFilesSequentially(files, target, btn, renderFn) {
-      var list = Array.prototype.slice.call(files), idx = 0, lbl = btn.querySelector('.lbl') || btn, label = lbl.textContent;
-      function next() {
-        if (idx >= list.length) { lbl.textContent = label; btn.disabled = false; renderFn(); return; }
-        lbl.textContent = (T('Обработка') + ' ') + (idx + 1) + (' ' + T('из') + ' ') + list.length + '…';
-        btn.disabled = true;
-        compressImageFile(list[idx]).then(function (r) { target.push(r); renderFn(); })
-          .catch(function () { toast(T('Не удалось обработать фото'), { icon: 'warning' }); })
-          .then(function () { idx++; next(); });
+    const photoJobs=new WeakSet();
+    function photoBusy(btn,busy){
+      const trip=btn.id==='t-photo-btn';
+      const controls=trip?['trip-save-btn']:['catch-save-btn','catch-save-more-btn'];
+      for(const id of controls)$(id).disabled=busy;
+      btn.disabled=busy;
+      if(!busy)(btn.querySelector('.lbl')||btn).textContent=T('Добавить фото');
+    }
+    async function processFilesSequentially(files,target,btn,renderFn){
+      const list=Array.from(files),key=btn.id==='t-photo-btn'?'tripFormPhotos':'catchFormPhotos';
+      if(photoJobs.has(target))return;
+      photoJobs.add(target);photoBusy(btn,true);
+      try{
+        for(let i=0;i<list.length;i++){
+          (btn.querySelector('.lbl')||btn).textContent=T('Обработка')+' '+(i+1)+' / '+list.length;
+          try{
+            const photo=await compressImageFile(list[i]);
+            if(state[key]!==target)return;
+            target.push(photo);renderFn();
+          }catch(e){
+            if(state[key]!==target)return;
+            toast(T('Не удалось обработать фото'),{icon:'warning'});
+          }
+        }
+      }finally{
+        photoJobs.delete(target);
+        if(state[key]===target)photoBusy(btn,false);
       }
-      next();
     }
     function renderThumbs(containerId, arr) {
       var el = $(containerId);
@@ -2664,6 +2729,8 @@ const ART=window.ART;
     }
     function closeModal(id) {
       if(id==='move38')destroy38()
+      // Release a cancelled restore preview (it can own a large collection of blobs).
+      if(id==='action-sheet-modal')for(const button of $('as-buttons').children)button.onclick=null;
       var m = $(id);
       modalStack = modalStack.filter(function (x) { return x !== id; });
       if (!m.classList.contains('open')) return;
@@ -2676,6 +2743,7 @@ const ART=window.ART;
     function isLiveOpen() { return $('live').classList.contains('shown'); }
 
     function actionSheet(title, buttons) {
+      $('as-cancel-btn').textContent=buttons.length?T('Отмена'):D17.L('Закрыть','Close','Закрити');
       $('as-title').textContent = title || '';
       $('as-title').classList.toggle('hidden', !title);
       var box = $('as-buttons');
@@ -2758,6 +2826,12 @@ const ART=window.ART;
     /* =====================================================================
        МОДУЛЬ 8. ДОМЕННЫЕ ВЫЧИСЛЕНИЯ
        ===================================================================== */
+    // Only at DOM boundaries. Never coerce an IndexedDB key in a write.
+    function keyFromUI(rows,key){
+      const matches=rows.filter(r=>String(r.id)===key);
+      if(matches.length!==1){toast(changed25(),{icon:'warning'});return null}
+      return matches[0].id;
+    }
     function getTripCatches(id) { return state.byTrip[id] || []; }
     function getActiveTrip() { for (var i = 0; i < state.trips.length; i++) if (state.trips[i].status === 'active') return state.trips[i]; return null; }
     function findTrip(id) { for (var i = 0; i < state.trips.length; i++) if (state.trips[i].id === id) return state.trips[i]; return null; }
@@ -2794,7 +2868,7 @@ const ART=window.ART;
           d >= 1 ? 'up' : d <= -1 ? 'down' : 'flat';
       }
       function place(t) { return t.placeId ? 'id:' + t.placeId : 'name:' + (t.location || '').trim(); }
-      function weight(c) { return Number.isFinite(c.weight) && c.weight > 0 ? c.weight : 0; }
+function weight(c){return D17.mass(c)}
       function closed(t, now) {
         return t.status !== 'active' && Number.isFinite(t.startTime) && t.startTime <= now;
       }
@@ -2829,11 +2903,11 @@ const ART=window.ART;
           (!f.pressure || pressure(t) === f.pressure);
       }
       function matchFish(c, f) {
-        return (!f.species || (c.species || 'Другое') === f.species) && (!f.lure || c.lureType === f.lure);
+        return (!f.species || (D17.species(c.species)) === f.species) && (!f.lure || c.lureType === f.lure);
       }
       function timedTrip(t,fish,now=Date.now()){
         return Number.isFinite(t.endTime)&&t.endTime>t.startTime&&t.endTime<=now&&validLegs(t)&&
-          !fish.some(c=>c.tripId===t.id&&!validClock(c,t))&&effort(t)>0
+          !fish.some(c=>c.tripId===t.id&&c.time!=null&&!validClock(c,t))&&effort(t)>0
       }
       function fishPlace(t,c){
         const p=at(t,c.time)
@@ -2858,7 +2932,7 @@ const ART=window.ART;
             if (c.tripId !== t.id || seen.has(c.id) || !matchFish(c, f)) return;
             seen.add(c.id);
             catches.push(c); row.push(c);
-            if (weight(c)) { weighed++; total += c.weight; }
+            if (weight(c)) { weighed++; total += weight(c); }
             if (!validClock(c, t)) badTime++;
           });
           if (row.length) wins++;
@@ -2868,7 +2942,7 @@ const ART=window.ART;
         return { trips: trips, catches: catches, groups: groups, wins: wins, weighed: weighed, total: total,
           mean: weighed ? total / weighed : null, success: trips.length ? wins / trips.length : null,
           perTrip: trips.length ? catches.length / trips.length : null, timed: timed, hours: hours,
-          timedFish: timedFish, perHour: ms ? timedFish / hours : null, badTime: badTime };
+          timedFish: timedFish, perHour: hours>=1 ? timedFish / hours : null, badTime: badTime };
       }
       function validClock(c, t) {
         return (!t.legs38||!!at(t,c.time)) && Number.isFinite(c.time) && c.time >= Math.floor(t.startTime / 60000) * 60000 &&
@@ -2880,10 +2954,15 @@ const ART=window.ART;
     var metrics = diaryMetrics();
 
     function sumW(cs) { return cs.reduce(function (s, c) { return s + metrics.weight(c); }, 0); }
-    function maxFish(cs) { return cs.length ? cs.reduce(function (m, c) { return (c.weight || 0) > (m.weight || 0) ? c : m; }, cs[0]) : null; }
+function maxFish(cs){return cs.reduce((b,c)=>D17.better(c,b)?c:b,null)}
+function measured(cs,fmt){
+ const n=cs.filter(metrics.weight).length
+ return n?(sumW(cs)<0.1?UI36.precise(sumW(cs)):fmt(sumW(cs)))+(n<cs.length?' ('+n+'/'+cs.length+')':''):'—'
+}
+function knownBait(c){return !!(String(c.lureType||'').trim()||String(c.model||'').trim())}
     function mainSpecies(cs) {
       var m = Object.create(null), best = null;
-      cs.forEach(function (c) { var s = c.species || 'Другое'; if (!m[s]) m[s] = { n: 0, w: 0 }; m[s].n++; m[s].w += metrics.weight(c); });
+      cs.forEach(function (c) { var s = D17.species(c.species); if (!m[s]) m[s] = { n: 0, w: 0 }; m[s].n++; m[s].w += metrics.weight(c); });
       Object.keys(m).forEach(function (k) { if (!best || m[k].n > m[best].n || (m[k].n === m[best].n && m[k].w > m[best].w)) best = k; });
       return best;
     }
@@ -2900,7 +2979,7 @@ const ART=window.ART;
       if (!cs.length) return null;
       var map = Object.create(null), best = null;
       cs.forEach(function (c) {
-        var key = lureLabel(c);if(!key)return;
+        var key = lureLabel(c);if(!knownBait(c)||!key)return;
         if (!map[key]) map[key] = { label: key, count: 0, weight: 0, lureType: c.lureType || '', color: c.color || '', model: c.model || '' };
         map[key].count++; map[key].weight += metrics.weight(c);
       });
@@ -2984,7 +3063,7 @@ const ART=window.ART;
           (f.scope.shade && c.color !== f.scope.shade) ||
           (f.scope.category && (!c.color || c.colorCategory !== f.scope.category)) ||
           (f.scope.rigName && rigOf(c) !== f.scope.rigName))) return false;
-      if (f.species !== 'all' && (c.species || 'Другое') !== f.species) return false;
+      if (f.species !== 'all' && (D17.species(c.species)) !== f.species) return false;
       if (f.rig !== 'all' && (c.rigId || '') !== f.rig) return false;
       if (f.lureType !== 'all' && c.lureType !== f.lureType) return false;
       if (f.color) {
@@ -2993,11 +3072,14 @@ const ART=window.ART;
           if (!c.color || c.colorCategory !== f.color) return false;
         } else if (![c.color,tv(c.color),c.colorCategory,tv(c.colorCategory)].some(v=>String(v||'').toLowerCase().includes(q))) return false;
       }
-      if (f.hour >= 0 && (!c.time || new Date(c.time).getHours() !== f.hour)) return false;
+      if (f.hour >= 0 && (!c.time || D17.hour(c) !== f.hour)) return false;
       return true;
     }
     function locMatch(t, q) { return !q || metrics.legs(t).map(pointName38).join(' ').toLowerCase().indexOf(q.toLowerCase()) !== -1 || (t.note || '').toLowerCase().indexOf(q.toLowerCase()) !== -1; }
     function hasCatchFilter(f) { return f.species !== 'all' || f.rig !== 'all' || f.lureType !== 'all' || !!f.color || f.hour >= 0; }
+function filteredFish(t,f){
+ return getTripCatches(t.id).filter(c=>(f.hour<0||metrics.validClock(c,t))&&(!f.location||!t.legs38||metrics.at(t,c.time)&&locMatch({...t,legs38:[metrics.at(t,c.time)]},f.location))&&(!f.scope?.place||metrics.fishPlace(t,c)===f.scope.place)&&catchMatches(c,f))
+}
     function filterTripsList(f) {
       f = f || state.filters;
       var cf = hasCatchFilter(f);
@@ -3006,11 +3088,9 @@ const ART=window.ART;
         if (!inPeriod(t.startTime, f.period, f.from, f.to)) return false;
         if (f.platform !== 'all' && t.platform !== f.platform) return false;
         if (!locMatch(t, f.location)) return false;
-        var tc = getTripCatches(t.id);
-        if (f.scope) tc = tc.filter(function (c) { return (!f.scope.place||metrics.fishPlace(t,c)===f.scope.place)&&catchMatches(c, f); });
-        if (f.result === 'with' && !tc.length) return false;
-        if (f.result === 'without' && tc.length) return false;
-        if (cf && !tc.some(function (c) { return catchMatches(c, f); })) return false;
+var tc=filteredFish(t,f);
+ if(f.result==='without')return !tc.length;
+ if((cf||f.result==='with')&&!tc.length)return false;
         return true;
       });
     }
@@ -3027,7 +3107,8 @@ const ART=window.ART;
         if (!inPeriod(t.startTime, f.period, f.from, f.to)) return false;
         if (f.platform !== 'all' && t.platform !== f.platform) return false;
         if (f.result === 'without') return false;
-        if (!locMatch({...t,legs38:[metrics.at(t,c.time)||t]}, f.location)) return false;
+        if (f.location&&t.legs38&&!metrics.at(t,c.time))return false;if (!locMatch({...t,legs38:[metrics.at(t,c.time)||t]}, f.location)) return false;
+if(f.hour>=0&&!metrics.validClock(c,t))return false;
         return catchMatches(c, f);
       });
     }
@@ -3042,6 +3123,7 @@ const ART=window.ART;
     function distinctValues(base, field) {
       var seen = Object.create(null), out = [];
       base.concat(state.catches.map(function (c) { return c[field]; })).forEach(function (v) {
+if(field==='species')v=D17.species(v);
         if (v && v !== 'Другое' && !seen[v]) { seen[v] = 1; out.push(v); }
       });
       return out;
@@ -3239,9 +3321,9 @@ const ART=window.ART;
       var n = getTripCatches(a.id).length;
       $('live-banner-sub').textContent = (metrics.paused(a)?pause38+' · ':'')+pointName38(current38(a)) + ' · ' + n + ' ' + plural(n, F_FISH);
       var tm = $('live-banner-timer');
-      tm.className = 'lb-timer num js-timer';
+      tm.className = 'lb-timer num'+(a.endTime?'':' js-timer');
       tm.setAttribute('data-start', a.startTime);
-      tm.textContent = formatTimer(metrics.effort(a));
+      tm.textContent = a.endTime?T("Проверьте даты рыбалки"):formatTimer(metrics.effort(a));
     }
     function updateFab() {
       var a = getActiveTrip(), fab = $('fab');
@@ -3325,7 +3407,7 @@ const ART=window.ART;
         var d = new Date(isTrips ? it.startTime : (tm[it.tripId].startTime)), k = d.getFullYear() + '-' + d.getMonth();
         if (!groups[k]) groups[k] = { n: 0, fish: 0, w: 0 };
         groups[k].n++;
-        if (isTrips) { var tc = getTripCatches(it.id); groups[k].fish += tc.length; groups[k].w += sumW(tc); } else groups[k].w += it.weight || 0;
+        if (isTrips) { var tc = filteredFish(it,state.filters); groups[k].fish += tc.length; groups[k].w += sumW(tc); } else groups[k].w += metrics.weight(it);
       });
       shown.forEach(function (item, idx) {
         var d = new Date(isTrips ? item.startTime : (tm[item.tripId].startTime)), key = d.getFullYear() + '-' + d.getMonth();
@@ -3334,7 +3416,7 @@ const ART=window.ART;
           var g = groups[key], h = document.createElement('div');
           h.className = 'month-h';
           h.innerHTML = '<span class="month-h-t">' + MONTHS_NOM[d.getMonth()] + ' ' + d.getFullYear() + '</span><span class="month-h-s">' +
-            (isTrips ? g.n + ' ' + plural(g.n, F_TRIP) + ' · ' + g.fish + ' ' + plural(g.fish, F_FISH) : g.n + ' ' + plural(g.n, F_FISH) + ' · ' + fmt1(g.w) + (' ' + T('кг'))) + '</span>';
+            (isTrips ? g.n + ' ' + plural(g.n, F_TRIP) + ' · ' + g.fish + ' ' + plural(g.fish, F_FISH) : g.n + ' ' + plural(g.n, F_FISH) + ' · ' + (g.w?fmt1(g.w):'—') + (' ' + T('кг'))) + '</span>';
           frag.appendChild(h);
         }
         var wrap = document.createElement('div');
@@ -3371,11 +3453,12 @@ const ART=window.ART;
     }
     function rigLineHtml(name) { return name ? '<div class="tc-rig">' + ico('rod') + '<span class="ellipsis">' + esc(name) + '</span></div>' : ''; }
     function tripCardHtml(t) {
-      var tc = getTripCatches(t.id).filter(c=>!state.filters.scope||((!state.filters.scope.place||metrics.fishPlace(t,c)===state.filters.scope.place)&&catchMatches(c,state.filters))), live = t.status === 'active', w = sumW(tc), top = getTopLureForCatches(tc), th = firstThumb(t, tc);
+var tc=filteredFish(t,state.filters), live = t.status === 'active', w = sumW(tc), top = getTopLureForCatches(tc), th = firstThumb(t, tc);
       var ill = tc.length ? fishIcon(mainSpecies(tc)) : ICONS.empty.float(null, !live);
       var stats = tc.length
-        ? '<span class="num">' + tc.length + '</span>' + plural(tc.length, F_FISH) + '<span class="gap"></span><span class="num">' + fmt2(w) + ('</span>' + T('кг'))
+        ? '<span class="num">' + tc.length + '</span>' + plural(tc.length, F_FISH) + '<span class="gap"></span><span class="num">' + measured(tc,fmt2) + ('</span>' + T('кг'))
         : (live ? T('Ждём поклёвку') : T('Без улова'));
+if(hasCatchFilter(state.filters)||state.filters.scope)stats=local38('По фильтру','Filtered','За фільтром')+' '+tc.length+' / '+getTripCatches(t.id).length+' · '+measured(tc,fmt2)+' '+T('кг');
       return '<div class="swipe-content tc' + (tc.length || live ? '' : ' is-empty') + '">' +
         '<div class="tc-row"><div class="tc-ill">' + ill + '</div><div class="tc-main">' +
         '<div class="tc-title">' + (live ? '<span class="dot-live"></span>' : '') + '<span class="ellipsis">' + esc((state.filters.scope?.place?metrics.legs(t).find(p=>metrics.place(p)===state.filters.scope.place)?.location:metrics.path(t)) || T('Без локации')) + '</span></div>' +
@@ -3389,7 +3472,7 @@ const ART=window.ART;
       var th = c.photos && c.photos[0] ? (c.photos[0].thumb || c.photos[0].full) : '';
       return '<div class="swipe-content tc"><div class="tc-row"><div class="tc-ill">' + fishIcon(c.species) + '</div><div class="tc-main">' +
         '<div class="tc-title"><span class="ellipsis">' + esc(speciesName(c.species)) + '</span></div>' +
-        '<div class="tc-sub ellipsis">' + formatDate(c.time) + (tr && metrics.point(tr,c.time) ? ' · ' + esc(metrics.point(tr,c.time)) : '') + '</div>' +
+        '<div class="tc-sub ellipsis">' + catchClock39(c,true) + (tr && metrics.point(tr,c.time) ? ' · ' + esc(metrics.point(tr,c.time)) : '') + '</div>' +
         '<div class="tc-stats">' + (c.weight ? '<span class="num">' + UI36.precise(c.weight) + ('</span>' + T('кг')) : T('Вес не указан')) +
         (c.length ? '<span class="gap"></span><span class="num">' + c.length + ('</span>' + T('см')) : '') + '</div>' + rigLineHtml(rigOf(c)) + '</div>' +
         (th ? '<img class="tc-photo" src="' + th + '" alt="">' : '') + '</div>' +
@@ -3407,6 +3490,7 @@ const ART=window.ART;
         catches: { items: tc.map(function (c) { return c.id; }), remove: true },
         trips: { items: [trip.id], remove: true }
       },(tx,fail)=>{
+        expectRow(tx,fail,'trips',saved);
         const q=tx.objectStore('catches').index('tripId').getAll(trip.id);
         const prior=new Map(tc.map(c=>[c.id,JSON.stringify(c)]));
         q.onsuccess=()=>{if(q.result.length!==tc.length||q.result.some(c=>prior.get(c.id)!==JSON.stringify(savedFish25(c))))fail(changed25())}
@@ -3417,8 +3501,9 @@ const ART=window.ART;
           if (state.liveTripId === trip.id) closeLive();
           renderAll();
           toast(T('Рыбалка удалена'), { icon: 'trash', actions: [{ label: T('Отменить'), fn: function () {
-            if (saved.status === 'active' && getActiveTrip()) { saved.status = 'finished'; saved.endTime = Date.now(); }
-            writeTogether({ trips: { items: [saved] }, catches: { items: tc } }).then(reloadAllData)
+            writeTogether({trips:{items:[saved],insertOnly:true},catches:{items:tc,insertOnly:true}},(tx,fail)=>{
+              if(saved.status==='active')requireIdle(tx,fail);
+            }).then(reloadAllData)
               .then(function () { renderAll(); toast(T('Рыбалка восстановлена'), { icon: 'undo' }); }).catch(onDbError);
           } }] });
         }).catch(onDbError);
@@ -3428,7 +3513,7 @@ const ART=window.ART;
     }
     function deleteCatch(c, msg) {
       var saved = copy(c);
-      return dbDelete('catches', c.id).then(reloadAllData).then(function () {
+      return writeTogether({catches:{items:[c.id],remove:true}},(tx,fail)=>expectRow(tx,fail,'catches',saved)).then(reloadAllData).then(function () {
         haptic(15);
         renderAll();
         toast(msg || T('Рыба удалена'), { icon: 'trash', actions: [{ label: T('Отменить'), fn: function () {
@@ -3504,6 +3589,7 @@ const ART=window.ART;
        МОДУЛЬ 13. ЖИВОЙ РЕЖИМ
        ===================================================================== */
     function openLive(tripId) {
+const t=findTrip(tripId);if(t?.status==='active'&&t.endTime)return openTripModalRaw(t);
       state.liveTripId = tripId;
       renderLive();
       var el = $('live');
@@ -3653,7 +3739,7 @@ const ART=window.ART;
           canvas.hidden=false
           const L=window.L
           map=L.map(canvas,{attributionControl:true}).setView(loc.lat!=null?[loc.lat,loc.lon]:[45,12],loc.lat!=null?15:3)
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map)
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).on('tileerror',D17.tileError).addTo(map)
           if(selected)setPoint(selected)
           map.on('click',e=>{if($('saved38').value)$('spot38').value='';setPoint({lat:e.latlng.lat,lon:e.latlng.lng})})
           canvas.scrollIntoView({block:'nearest'})
@@ -3680,12 +3766,13 @@ const ART=window.ART;
       const p=metrics.at(t,obj.time)
       if(ex&&metrics.at(t,ex.time)===p)return
       obj.lat=p?.fixed38?p.lat:null;obj.lon=p?.fixed38?p.lon:null
+delete obj.accuracy39;delete obj.gpsTime39;obj.geoSource39=p?.fixed38?'stop':null;
     }
 
     function renderLive() {
       var trip = liveTrip();
       if (!trip) { if (state.liveTripId) closeLive(); return; }
-      var tc = getTripCatches(trip.id), w = sumW(tc), tk = currentTackle(trip), last = tc[0];
+      var tc = getTripCatches(trip.id), w = sumW(tc), tk = currentTackle(trip), last = tc.find(c=>c.time);
       var lastTs = last ? (last.time || trip.startTime) : trip.startTime;
       var rg = rigOf(tk);
       var html = '<div class="live-head"><span class="dot-live"></span><span class="ellipsis">' + esc(pointName38(current38(trip))) + (trip.platform ? ' · ' + esc(tv(trip.platform)) : '') + '</span></div>' +
@@ -3693,8 +3780,8 @@ const ART=window.ART;
         liveControls38(trip)+
         '<div class="live-stats">' +
         '<div class="ls"><div class="ls-v num">' + tc.length + '</div><div class="ls-l">' + plural(tc.length, F_FISH) + '</div></div>' +
-        '<div class="ls"><div class="ls-v num">' + fmt1(w) + ('<small>' + T('кг') + '</small></div><div class="ls-l">' + T('вес') + '</div></div>') +
-        '<div class="ls"><div class="ls-v num js-since ' + (Date.now()-lastTs>=360000000?"long21":"") + '" data-since="' + lastTs + '">' + sinceHtml(metrics.effort(trip,Date.now(),'',lastTs)) + '</div><div class="ls-l">' + (last ? T('с поклёвки') : T('без рыбы')) + '</div></div>' +
+        '<div class="ls"><div class="ls-v num">' + measured(tc,fmt1) + ('<small>' + T('кг') + '</small></div><div class="ls-l">' + T('вес') + '</div></div>') +
+        '<div class="ls"><div class="ls-v num js-since ' + (Date.now()-lastTs>=360000000?"long21":"") + '" data-since="' + lastTs + '">' + sinceHtml(metrics.effort(trip,Date.now(),'',lastTs)) + '</div><div class="ls-l">' + (last ? local38('с поимки','since catch','від вилову') : T('Без улова')) + '</div></div>' +
         '</div>' +
         '<button type="button" class="live-lure" id="live-lure-card">' + lureIcon(tk.lureType, tk.color) +
         ('<div class="ll-main"><div class="ll-l">' + T('Ловлю на') + '</div><div class="ll-t ellipsis">') + esc(tackleTitle(tk) || T('Приманка не выбрана')) + '</div>' +
@@ -3704,7 +3791,7 @@ const ART=window.ART;
         html += '<div class="empty compact">' + ICONS.empty.float(null, false) + ('<div class="empty-t">' + T('Ждём поклёвку') + '</div><div>' + T('Тап по «+ Рыба» — форма, удержание — быстрый улов') + '</div></div>');
       } else {
         tc.forEach(function (c) {
-          html += '<button type="button" class="feed-row" data-cid="' + esc(c.id) + '"><span class="feed-time num">' + formatTime(c.time) + '</span>' + fishIcon(c.species) +
+          html += '<button type="button" class="feed-row" data-cid="' + esc(c.id) + '"><span class="feed-time num">' + catchClock39(c) + '</span>' + fishIcon(c.species) +
             '<span class="feed-main"><span class="feed-t ellipsis" style="display:block;">' + esc(speciesName(c.species)) + (c.quick ? ('<span class="quick-tag">' + T('быстро') + '</span>') : '') + '</span>' +
             '<span class="feed-s ellipsis" style="display:block;">' + esc([trip.legs38&&metrics.point(trip,c.time),rigOf(c), tackleTitle(c)].filter(Boolean).join(' · ') || '—') + '</span></span>' +
             (c.weight ? '<span class="feed-w num">' + UI36.precise(c.weight) + '</span>' : ('<span class="feed-w none">' + T('+ вес') + '</span>')) + '</button>';
@@ -3717,7 +3804,7 @@ const ART=window.ART;
       if (window.FD_WX) window.FD_WX.decorateLive(trip);
       $('live-lure-card').onclick = function () { openLureModal(trip); };
       var rows = $('live-content').querySelectorAll('.feed-row');
-      for (var i = 0; i < rows.length; i++) rows[i].onclick = function () { var c = findCatch(this.getAttribute('data-cid')); if (c) openCatchModal(trip, c); };
+      for (var i = 0; i < rows.length; i++) rows[i].onclick = function () { var c = findCatch(keyFromUI(tc,this.getAttribute('data-cid'))); if (c) openCatchModal(trip, c); };
     }
     function askFinishTrip(trip, after) {
       var n = getTripCatches(trip.id).length;
@@ -3743,13 +3830,14 @@ const ART=window.ART;
     /* Быстрый улов: вид, комплект и приманка — как у предыдущей рыбы */
     function quickCatch(trip) {
       if (!trip) return;
+if(trip.endTime)return openTripModalRaw(trip);
       if(metrics.paused(trip))return openLive(trip.id)
-      var tc = getTripCatches(trip.id), prev = tc[0] || state.catches[0] || null, tk = currentTackle(trip), rg = rigSnap(tk.rigId);
+      var tc = getTripCatches(trip.id), tk = currentTackle(trip), rg = rigSnap(tk.rigId);
       var obj = {
-        id: uid(), tripId: trip.id, time: Date.now(), species: (prev && prev.species) || 'Другое', weight: 0, length: 0,
+        id: uid(), tripId: trip.id, time: Date.now(), zone39:D17.zone(),species: 'Другое', weight: 0, length: 0,
         rigId: rg.rigId, rigName: rg.rigName || tk.rigName || '',
         rigSnapshot:rigCopy13(tk.rigId,tk.rigName),
-        lureType: tk.lureType || '', colorCategory: tk.colorCategory || (prev && prev.colorCategory) || 'Кислота',
+        lureType: tk.lureType || '', colorCategory: tk.colorCategory || '',
         color: tk.color || '', model: tk.model || '', photos: [], note: '', quick: true
       };
       if (saving.fish) return;
@@ -3761,8 +3849,8 @@ const ART=window.ART;
         if (window.FD_WX) window.FD_WX.catchAdded(obj.id);
         renderAll();
         var n = getTripCatches(trip.id).length;
-        toast(catchToast(obj.species, 0, n), { icon: 'bolt', actions: [
-          { label: T('Добавить вес'), fn: function () { var c = findCatch(obj.id); if (c) openCatchModal(findTrip(trip.id), c); } },
+        toast(catchToast(obj.species, 0, n)+' · '+local38('Вид не указан','Species unknown','Вид не вказано'), { icon: 'bolt', actions: [
+          { label: local38('Вид и вес','Species and weight','Вид і вага'), fn: function () { var c = findCatch(obj.id); if (c) openCatchModal(findTrip(trip.id), c); } },
           { label: T('Отменить'), fn: function () { var c = findCatch(obj.id); if (c) deleteCatch(c, T('Быстрый улов отменён')); } }
         ] });
       }).catch(onDbError).finally(function () { saving.fish = false; });
@@ -3896,7 +3984,7 @@ const ART=window.ART;
           openRigModal(null, { onSaved: function (r) { self.id = r.id; self.name = r.name; self.render(); } });
           return;
         }
-        var id = b.getAttribute('data-rig');
+        var id = keyFromUI(state.rigs,b.getAttribute('data-rig'));if(id==null)return;
         if (self.id === id) { self.id = ''; self.name = ''; } else { self.id = id; self.name = rigNameById(id); }
         self.render();
       });
@@ -3930,7 +4018,7 @@ const ART=window.ART;
        ===================================================================== */
     var cf = { tripId: null, species: '' };
     function speciesTiles(current) {
-      var last = state.catches[0] && state.catches[0].species, out = [], seen = {};
+      var last = getTripCatches(cf.tripId).find(c=>c.species&&c.species!=='Другое')?.species, out = [], seen = {};
       var push = function (s) { if (s && s !== 'Другое' && !seen[s]) { seen[s] = 1; out.push(s); } };
       push(last);
       SPECIES_LIST.forEach(push);
@@ -3967,6 +4055,28 @@ const ART=window.ART;
       $(bodyId).classList.toggle('hidden', !open);
       $(wrapId).classList.toggle('open', open);
     }
+function catchClock39(c,date=false){
+ const v=c.time||c.approx39
+ if(!Number.isFinite(v))return T('Без точного времени')
+ const local=date?formatDate:formatTime
+ const prefix=c.time?'':'≈ '
+ if(!c.zone39||c.zone39===D17.zone())return prefix+local(v)
+ try{return prefix+new Date(v).toLocaleString(undefined,{timeZone:c.zone39,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(date?{day:'2-digit',month:'2-digit',year:'numeric'}:{})})}catch{return prefix+local(v)}
+}
+function timeChoice39(parent,ex){
+ const choice=$('precision39'),input=$('c-time')
+ const free=parent.status!=='active'||ex&&!ex.time
+ choice.hidden=!free
+ choice.setAttribute('aria-label',T('Время поимки'))
+ choice.replaceChildren(new Option(local38('Точно','Exact','Точно'),'exact'),new Option(local38('Примерно','Approximate','Приблизно'),'approx'),new Option(local38('Время неизвестно','Time unknown','Час невідомий'),'unknown'))
+ choice.value=ex&&!ex.time?(ex.approx39?'approx':'unknown'):'exact'
+ if(ex&&!ex.time&&Number.isFinite(ex.approx39))input.value=toLocalInputValue(ex.approx39)
+ choice.onchange=()=>{
+ input.hidden=choice.value==='unknown'
+ $('time-note39').textContent=choice.value==='exact'?local38('Время на устройстве','Device time','Час на пристрої'):local38('Войдёт в общий улов без разбивки по часам и остановкам.','Included in totals only, outside hourly and stop breakdowns.','Входить у загальний улов без розподілу за годинами та зупинками.')
+ }
+ choice.onchange()
+}
     function openCatchModal(trip, ex) {
       if(!ex&&metrics.paused(trip))return openLive(trip.id)
       if (!trip) return;
@@ -3976,13 +4086,16 @@ const ART=window.ART;
       $('catch-save-more-btn').classList.toggle('hidden', !!ex);
       $('catch-del-btn').style.visibility = ex ? 'visible' : 'hidden';
       var tc = getTripCatches(trip.id), prev = tc[0] || null;
-      cf.time38=ex?ex.time:trip.status==='active'?Date.now():(current38(trip).to??trip.endTime??trip.startTime);$('c-time').value=toLocalInputValue(cf.time38);
+cf.time38=ex?ex.time:trip.status==='active'?Date.now():null;
+$('c-time').value=cf.time38?toLocalInputValue(cf.time38):'';
+$('c-time').min=toLocalInputValue(trip.startTime);
+$('c-time').max=trip.endTime?toLocalInputValue(trip.endTime):'';
+timeChoice39(trip,ex);
       $('c-weight').value = ex && ex.weight ? String(ex.weight) : '';
       $('c-weight').classList.remove('invalid'); $('c-length').classList.remove('invalid');
       $('c-length').value = ex && ex.length ? String(ex.length) : '';
       $('c-note').value = ex ? (ex.note || '') : '';
-      /* Предзаполнение: редактируемая → предыдущая рыба (любой рыбалки) */
-      var sp = ex ? ex.species : (prev ? prev.species : (state.catches[0] ? state.catches[0].species : ''));
+var sp=ex?ex.species:'';
       var tiles = speciesTiles(sp);
       if (sp && tiles.indexOf(sp) === -1) { cf.species = 'Другое'; $('c-species-other').value = sp; }
       else { cf.species = sp || ''; $('c-species-other').value = ''; }
@@ -3990,9 +4103,10 @@ const ART=window.ART;
       catchTackle.set(tk, false);
       catchRig.set(tk.rigId, tk.rigName);
       state.catchFormPhotos = ex && ex.photos ? ex.photos.slice() : [];
+      photoBusy($('c-photo-btn'),false);
       renderSpeciesTiles();
       renderThumbs('c-thumbs', state.catchFormPhotos);
-      setDisc('c-more-wrap', 'c-more', !!(ex && ((ex.photos && ex.photos.length) || ex.note)));
+      setDisc('c-more-wrap', 'c-more', !ex&&trip.status!=='active'||!!(ex && ((ex.photos && ex.photos.length) || ex.note)));
       openModal('catch-modal');
     }
     function stepWeight(d) {
@@ -4004,6 +4118,7 @@ const ART=window.ART;
       haptic(6);
     }
     function saveCatchFromModal(addMore) {
+      if(photoJobs.has(state.catchFormPhotos))return;
       var wStr = $('c-weight').value.trim(), lStr = $('c-length').value.trim();
       var badNum = function (v, max) { if (!v) return false; if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(v)) return true; var n = Number(v.split(',').join('.')); return isNaN(n) || n < 0 || n > max; };
       if (badNum(wStr, 150)) { $('c-weight').classList.add('invalid'); toast(T('Вес — число от 0 до 150 кг, например 2,5'), { icon: 'warning' }); haptic(30); try { $('c-weight').focus(); } catch (e) {} return; }
@@ -4020,13 +4135,26 @@ const ART=window.ART;
       obj.time = fromLocalInputValue($('c-time').value);
       var parent = findTrip(cf.tripId);
       if (ex && ex.time && $('c-time').value === toLocalInputValue(ex.time)) obj.time = ex.time;
-      if(!ex&&$('c-time').value===toLocalInputValue(cf.time38))obj.time=cf.time38;
+      if(!ex&&cf.time38&&$('c-time').value===toLocalInputValue(cf.time38))obj.time=cf.time38;
+const precision=$('precision39').value
+ if(precision!=='exact'){
+ if(precision==='approx'){
+ if(!obj.time||obj.time<Math.floor(parent.startTime/60000)*60000||obj.time>(parent.endTime||Date.now()))return toast(T('Проверьте время улова и границы рыбалки'))
+ if(ex?.approx39&&$('c-time').value===toLocalInputValue(ex.approx39))obj.time=ex.approx39
+ obj.approx39=obj.time
+ }else delete obj.approx39
+ obj.time=null
+ if(!ex||ex.time||obj.approx39!==ex.approx39){obj.zone39=D17.zone();obj.lat=null;obj.lon=null;delete obj.accuracy39;delete obj.gpsTime39;delete obj.geoSource39}
+ }else{
+ delete obj.approx39
+if(!obj.time){setDisc('c-more-wrap','c-more',true);$('c-time').focus();return toast(T('Проверьте время улова и границы рыбалки'))} if(!ex||ex.time!==obj.time)obj.zone39=D17.zone();
       if(parent?.legs38&&(!ex||obj.time!==ex.time)&&!metrics.at(parent,obj.time)){
         toast(local38('Выберите время ловли вне паузы','Choose a fishing time outside the pause','Виберіть час ловлі поза паузою'),{icon:'warning'});return
       }
       if (!parent || ((!ex || obj.time !== ex.time) && (!metrics.validClock(obj,parent) || obj.time > Date.now()))) {
         toast(T('Проверьте время улова и границы рыбалки'), { icon:'warning' }); return;
       }
+}
       obj.species = sp || 'Другое';
       obj.weight = parseNum($('c-weight').value);
       obj.length = parseNum($('c-length').value);
@@ -4035,8 +4163,8 @@ const ART=window.ART;
       obj.lureType = tk.lureType; obj.colorCategory = tk.colorCategory; obj.color = tk.color; obj.model = tk.model;
       obj.photos = state.catchFormPhotos.slice();
       obj.note = $('c-note').value.trim();
-      if (obj.quick) delete obj.quick;
-      if(!ex||ex.time!==obj.time)locate38(obj,parent,ex)
+      if (obj.quick&&obj.species!=='Другое') delete obj.quick;
+      if(obj.time&&(!ex||ex.time!==obj.time))locate38(obj,parent,ex)
       var wasEdit = !!ex;
       if (saving.fish) return;
       saving.fish = true;
@@ -4051,7 +4179,8 @@ if(pb17)D17.party()
         toast(wasEdit ? T('Сохранено') : catchToast(obj.species, obj.weight, n), { icon: wasEdit ? 'check' : 'fish' });
         if (addMore) {
           state.editingCatchId = null;cf.before25=null;
-          $('c-time').value = toLocalInputValue(cf.time38=parent.status==='active'?Date.now():obj.time);
+cf.time38=parent.status==='active'?Date.now():null;$('c-time').value=cf.time38?toLocalInputValue(cf.time38):'';cf.species='';$('c-species-other').value='';
+timeChoice39(parent,null);
           $('c-weight').value = ''; $('c-length').value = ''; $('c-note').value = '';
           state.catchFormPhotos = [];
           renderThumbs('c-thumbs', state.catchFormPhotos);
@@ -4065,7 +4194,7 @@ if(pb17)D17.party()
     /* =====================================================================
        МОДУЛЬ 16. ВОДОЁМЫ
        ===================================================================== */
-    var tf = { platform: 'С лодки', startNow: true, placeId: null };
+    var tf = { platform: '', startNow: true, placeId: null };
     var PLACE_TYPES = ['Озеро', 'Река', 'Водохранилище', 'Пруд', 'Море'];
     var MIG_PLACES = 'fd_mig_places_v2';
     var pm = { id: null, type: '', lat: null, lon: null, onSaved: null };
@@ -4115,16 +4244,19 @@ if(pb17)D17.party()
         navigator.geolocation.getCurrentPosition(function (pos) {
           if (done) return;
           done = true; clearTimeout(guard);
-          resolve({ lat: +pos.coords.latitude.toFixed(5), lon: +pos.coords.longitude.toFixed(5) });
+          resolve({ gpsTime39:pos.timestamp,accuracy39:pos.coords.accuracy,lat: +pos.coords.latitude.toFixed(5), lon: +pos.coords.longitude.toFixed(5) });
         }, function (err) { fail(err && err.code); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: fresh38===true?0:60000 });
       });
     }
 
     /* Миграция: места из уникальных trip.location. Идемпотентна, текст location не трогаем */
     function migratePlaces(force) {
-      if (!force && localStorage.getItem(MIG_PLACES)) return Promise.resolve();
-      return Promise.all([dbGetAll('trips'), dbGetAll('places')]).then(function (r) {
-        var byKey = {}, byId = {}, fresh = [], upd = [];
+      try{if(!force&&localStorage.getItem(MIG_PLACES))return Promise.resolve()}catch{}
+      return writeTogether({places:{items:[]},trips:{items:[]}},tx=>{
+        const places=tx.objectStore('places'),trips=tx.objectStore('trips');
+        const p=places.getAll(),t=trips.getAll();
+        t.onsuccess=()=>{
+        const r=[t.result,p.result],byKey=Object.create(null),byId=Object.create(null),fresh=[],upd=[];
         r[1].forEach(function (p) { byKey[placeKey(p.name)] = p; byId[p.id] = p; });
         r[0].sort(function (a, b) { return (a.startTime || 0) - (b.startTime || 0); }).forEach(function (t) {
           var name = String(t.location || '').trim();
@@ -4136,7 +4268,9 @@ if(pb17)D17.party()
           }
           var o = copy(t); o.placeId = p.id; o.legs38?.forEach(part=>{if(!part.placeId&&placeKey(part.location)===placeKey(name))part.placeId=p.id});upd.push(o);
         });
-        return dbWrite('places', fresh).then(function () { return dbWrite('trips', upd); });
+        for(const row of fresh)places.add(row);
+        for(const row of upd)trips.put(row);
+        };
       }).then(function () { try { localStorage.setItem(MIG_PLACES, '1'); } catch (e) {} });
     }
 
@@ -4160,12 +4294,11 @@ if(pb17)D17.party()
       if (!p) return;
       toast(T('Определяю точку…'), { icon: 'gps', duration: 17000 });
       getGPS().then(function (pos) {
-        var np = copy(p), ops = [];
-        np.lat = pos.lat; np.lon = pos.lon;
-        ops.push(dbPut('places', np));
-        var t = findTrip(tripId);
-        if (t) { var nt = copy(t); nt.lat = pos.lat; nt.lon = pos.lon; ops.push(dbPut('trips', nt)); }
-        return Promise.all(ops);
+        const np={...p,lat:pos.lat,lon:pos.lon};
+        return editCatalog('places',p,np,t=>{
+          if(t.id!==tripId||t.placeId!==placeId||t.lat!=null)return false;
+          t.lat=pos.lat;t.lon=pos.lon;return true;
+        });
       }).then(reloadAllData).then(function () {
         renderAll();
         toast(T('Точка привязана к «') + p.name + '»', { icon: 'pin' });
@@ -4175,7 +4308,7 @@ if(pb17)D17.party()
     /* Окно водоёма */
     function openPlaceModal(ex, opts) {
       opts = opts || {};
-      pm.id = ex ? ex.id : null;
+      pm.before=ex;pm.id = ex ? ex.id : null;
       pm.type = ex ? (ex.type || '') : '';
       pm.lat = ex && ex.lat != null ? ex.lat : null;
       pm.lon = ex && ex.lon != null ? ex.lon : null;
@@ -4209,17 +4342,15 @@ if(pb17)D17.party()
       var dup = state.places.filter(function (p) { return p.id !== id && placeKey(p.name) === key; })[0];
       if (dup && !id) { closeModal('place-modal'); if (cb) cb(dup); toast(T('Такой водоём уже есть, выбран он'), { icon: 'info' }); return; }
       if (dup) { toast(T('Водоём с таким названием уже есть'), { icon: 'warning' }); return; }
-      var ex = id ? findPlace(id) : null;
+      var ex = pm.before;
       var obj = ex ? copy(ex) : { id: uid(), favorite: false, archived: false, createdAt: Date.now() };
       var renamed = ex && ex.name !== name;
       obj.name = name; obj.type = pm.type; obj.lat = pm.lat; obj.lon = pm.lon; obj.note = $('p-note').value.trim();
-      var job = dbPut('places', obj);
-      if (renamed) {
-        job = job.then(function () {
-          var upd = state.trips.filter(function (t) { return metrics.legs(t).some(p=>p.placeId===obj.id); }).map(function (t) { var o = copy(t); if(o.placeId===obj.id)o.location=name;o.legs38?.forEach(p=>{if(p.placeId===obj.id)p.location=name}); return o; });
-          return dbWrite('trips', upd);
-        });
-      }
+      const job=editCatalog('places',ex,obj,renamed?t=>{
+        let changed=false;
+        for(const part of [t,...(t.legs38||[])])if(part.placeId===obj.id){part.location=name;changed=true}
+        return changed;
+      }:null);
       job.then(reloadAllData).then(function () {
         closeModal('place-modal');
         haptic(12);
@@ -4233,7 +4364,7 @@ if(pb17)D17.party()
       if (a === 'merge') { closeModal('place-modal'); pl.pick = p.id; renderPlacesList(); return; }
       if (a === 'archive') {
         var o = copy(p); o.archived = !p.archived;
-        dbPut('places', o).then(reloadAllData).then(function () {
+        editCatalog('places',p,o).then(reloadAllData).then(function () {
           closeModal('place-modal'); renderAll();
           toast(o.archived ? T('Перенесён в архив') : T('Возвращён из архива'), { icon: 'check' });
         }).catch(onDbError);
@@ -4241,7 +4372,7 @@ if(pb17)D17.party()
       }
       if (a === 'delete') {
         confirmSheet(T('Удалить водоём «') + p.name + '»?', T('Удалить'), function () {
-          dbDelete('places', p.id).then(reloadAllData).then(function () {
+          editCatalog('places',null,null,null,null,p).then(reloadAllData).then(function () {
             closeModal('place-modal'); renderAll(); toast(T('Водоём удалён'), { icon: 'trash' });
           }).catch(onDbError);
         });
@@ -4294,7 +4425,7 @@ if(pb17)D17.party()
       if (!p) return;
       var o = copy(p); o.favorite = !p.favorite;
       haptic(8);
-      dbPut('places', o).then(reloadAllData).then(renderAll).catch(onDbError);
+      editCatalog('places',p,o).then(reloadAllData).then(renderAll).catch(onDbError);
     }
     function confirmMerge(srcId, dstId) {
       var s = findPlace(srcId), d = findPlace(dstId), n = (placeStats()[srcId] || { n: 0 }).n;
@@ -4302,18 +4433,20 @@ if(pb17)D17.party()
       confirmSheet(T('Объединить «') + s.name + T('» с «') + d.name + '»? ' + n + ' ' + plural(n, F_TRIP) + (' ' + T('перейдут в «')) + d.name + '», «' + s.name + T('» будет удалён.'), T('Объединить'), function () { mergePlaces(s, d); });
     }
     function mergePlaces(s, d) {
-      var upd = state.trips.filter(function (t) { return metrics.legs(t).some(p=>p.placeId===s.id); }).map(function (t) {
-        var o = copy(t); o.legs38?.forEach(p=>{if(p.placeId===s.id){p.placeId=d.id;p.location=d.name}});if(o.placeId!==s.id)return o;o.placeId = d.id; o.location = d.name;
-        if (o.lat == null && d.lat != null) { o.lat = d.lat; o.lon = d.lon; }
-        return o;
-      });
+
       var nd = copy(d);
       if (nd.lat == null && s.lat != null) { nd.lat = s.lat; nd.lon = s.lon; }
       if (s.favorite) nd.favorite = true;
       if (!nd.type && s.type) nd.type = s.type;
       if (s.note) nd.note = nd.note ? nd.note + '\n' + s.note : s.note;
-      /* Сначала переносим рыбалки, потом удаляем старое место: прерывание ничего не теряет */
-      dbWrite('trips', upd).then(function () { return dbPut('places', nd); }).then(function () { return dbDelete('places', s.id); })
+      editCatalog('places',d,nd,t=>{
+        let changed=false;
+        for(const part of [t,...(t.legs38||[])])if(part.placeId===s.id){
+          part.placeId=d.id;part.location=d.name;changed=true;
+          if(part===t&&part.lat==null&&nd.lat!=null){part.lat=nd.lat;part.lon=nd.lon}
+        }
+        return changed;
+      },null,s)
         .then(reloadAllData).then(function () { pl.pick = null; renderAll(); toast(T('Водоёмы объединены'), { icon: 'check' }); }).catch(onDbError);
     }
 
@@ -4343,7 +4476,7 @@ if(pb17)D17.party()
     }
     function openRigModal(ex, opts) {
       opts = opts || {};
-      rm.id = ex ? ex.id : null;
+      rm.before=ex;rm.id = ex ? ex.id : null;
       rm.onSaved = opts.onSaved || null;
       $('rig-modal-title').textContent = ex ? T('Комплект') : T('Новый комплект');
       $('rig-del-btn').style.visibility = ex ? 'visible' : 'hidden';
@@ -4361,22 +4494,18 @@ if(pb17)D17.party()
       var key = placeKey(name), id = rm.id, cb = rm.onSaved;
       var dup = state.rigs.filter(function (r) { return r.id !== id && placeKey(r.name) === key; })[0];
       if (dup) { toast(T('Комплект с таким названием уже есть'), { icon: 'warning' }); return; }
-      var ex = id ? findRig(id) : null;
+      var ex = rm.before;
       var obj = ex ? copy(ex) : { id: uid(), createdAt: Date.now() };
       Object.keys(RIG_FIELDS).forEach(function (k) { obj[k] = $(RIG_FIELDS[k]).value.trim(); });
       var renamed = ex && ex.name !== name;
-      dbPut('rigs', obj).then(function () {
-        if (!renamed) return;
-        /* Обновляем сохранённые копии названия, чтобы везде было новое имя */
-        var ct = state.catches.filter(function (c) { return c.rigId === obj.id; }).map(function (c) { var o = copy(c); o.rigName = name; return o; });
-        var tt = state.trips.filter(function (t) { return t.startRigId === obj.id || t.curRigId === obj.id; }).map(function (t) {
-          var o = copy(t);
-          if (o.startRigId === obj.id) o.startRigName = name;
-          if (o.curRigId === obj.id) o.curRigName = name;
-          return o;
-        });
-        return dbWrite('catches', ct).then(function () { return dbWrite('trips', tt); });
-      }).then(reloadAllData).then(function () {
+      editCatalog('rigs',ex,obj,renamed?t=>{
+        if(t.startRigId===obj.id)t.startRigName=name;
+        if(t.curRigId===obj.id)t.curRigName=name;
+        return t.startRigId===obj.id||t.curRigId===obj.id;
+      }:null,renamed?c=>{
+        if(c.rigId!==obj.id)return false;
+        c.rigName=name;return true;
+      }:null).then(reloadAllData).then(function () {
         closeModal('rig-modal');
         haptic(12);
         renderAll();
@@ -4389,10 +4518,10 @@ if(pb17)D17.party()
       if (!r) return;
       var n = (rigStats()[r.id] || { fish: 0 }).fish;
       confirmSheet(T('Удалить комплект «') + r.name + '»?' + (n ? ' ' + n + ' ' + plural(n, F_FISH) + (' ' + T('останутся в записях с этим названием.')) : ''), T('Удалить комплект'), function () {
-        dbDelete('rigs', r.id).then(reloadAllData).then(function () {
+        editCatalog('rigs',null,null,null,null,r).then(reloadAllData).then(function () {
           closeModal('rig-modal'); renderAll(); haptic(15);
           toast(T('Комплект удалён'), { icon: 'trash', actions: [{ label: T('Отменить'), fn: function () {
-            dbPut('rigs', r).then(reloadAllData).then(function () { renderAll(); toast(T('Комплект восстановлен'), { icon: 'undo' }); }).catch(onDbError);
+            editCatalog('rigs',null,r).then(reloadAllData).then(function () { renderAll(); toast(T('Комплект восстановлен'), { icon: 'undo' }); }).catch(onDbError);
           } }] });
         }).catch(onDbError);
       });
@@ -4407,7 +4536,7 @@ if(pb17)D17.party()
         if (a) {
           confirmSheet(T('Уже идёт рыбалка «') + (a.location || T('Без локации')) + T('». Завершить её и начать новую?'), T('Завершить и начать новую'), function () {
             var o = copy(a); o.status = 'finished'; o.endTime = Date.now();
-            dbPut('trips', o).then(reloadAllData).then(function () { renderAll(); setTimeout(function () { openTripModalRaw(null); }, 380); }).catch(onDbError);
+            guardedPut('trips',o,a).then(reloadAllData).then(function () { renderAll(); setTimeout(function () { openTripModalRaw(null); }, 380); }).catch(onDbError);
           }, true);
           return;
         }
@@ -4424,7 +4553,7 @@ if(pb17)D17.party()
       $('t-start-val').textContent = tf.startNow ? T('Сейчас') : (v ? formatDate(v) : '—');
     }
     function updateTripSaveLabel() {
-      if (state.editingTripId) { $('trip-save-btn').innerHTML = ico('check') + T('Сохранить'); return; }
+      if (state.editingTripId) { $('trip-save-btn').innerHTML = ico('check') + ($('t-end').value&&findTrip(state.editingTripId)?.status==='active'?local38('Завершить рыбалку','Finish trip','Завершити риболовлю'):T('Сохранить')); return; }
       var end = fromLocalInputValue($('t-end').value);
       $('trip-save-btn').innerHTML = end && end < Date.now() ? ico('check') + T('Добавить рыбалку') : ico('play') + T('Начать рыбалку');
     }
@@ -4442,8 +4571,7 @@ if(pb17)D17.party()
       $('t-end').value = ex && ex.endTime ? toLocalInputValue(ex.endTime) : '';
       $('t-end').classList.remove('invalid');
       $('t-note').value = ex ? (ex.note || '') : '';
-      var lastPlatform = state.trips[0] && state.trips[0].platform;
-      tf.platform = ex ? (ex.platform || 'С лодки') : (lastPlatform || 'С лодки');
+tf.platform=ex?.platform||'';
       renderPlatformTiles();
       var tk = ex ? tackleFrom(ex, 'start') : lastTackleGlobal();
       const hint46=$('start-note46')
@@ -4452,19 +4580,21 @@ if(pb17)D17.party()
       tripTackle.set(tk, false);
       tripRig.set(tk.rigId, tk.rigName);
       state.tripFormPhotos = ex && ex.photos ? ex.photos.slice() : [];
+      photoBusy($('t-photo-btn'),false);
       renderThumbs('t-thumbs', state.tripFormPhotos);
       setDisc('t-more-wrap', 't-more', !!(ex && (ex.endTime || ex.note || (ex.photos && ex.photos.length))));
       updateTripSaveLabel();
       openModal('trip-modal');
     }
     function saveTripFromModal() {
+      if(photoJobs.has(state.tripFormPhotos))return;
       var place = findPlace(tf.placeId);
-      var start = tf.startNow ? Date.now() : (fromLocalInputValue($('t-start').value) || Date.now());
+      var start = tf.startNow ? Date.now() : (fromLocalInputValue($('t-start').value));
       var end = fromLocalInputValue($('t-end').value);
       var old = state.editingTripId && findTrip(state.editingTripId);
       if (old && $('t-start').value === toLocalInputValue(old.startTime)) start = old.startTime;
       if (old && old.endTime && $('t-end').value === toLocalInputValue(old.endTime)) end = old.endTime;
-      if (start > Date.now() || (old && old.status !== 'active' && end > Date.now())) {
+if(!start||start>Date.now()||end>Date.now()||old?.status==='finished'&&old.endTime&&!end){
         toast(T('Проверьте даты рыбалки'), {icon:'warning'}); return;
       }
       if (end && end < start) {
@@ -4474,8 +4604,7 @@ if(pb17)D17.party()
       $('t-end').classList.remove('invalid');
       tripTackle.commitHints();
       var tk = tripTackle.get(), rg = tripRig.get(), ex = state.editingTripId ? findTrip(state.editingTripId) : null;
-      var status = ex ? ex.status : (end && end < Date.now() ? 'finished' : 'active');
-      var obj = ex ? copy(ex) : { id: uid() };
+var status=end?'finished':ex&&ex.status!=='active'?'finished':'active',obj=ex?JSON.parse(JSON.stringify(ex)):{id:uid(),zone39:D17.zone()};
       obj.placeId = place ? place.id : null;
       obj.location = place ? place.name : ((ex && !findPlace(ex.placeId)) ? (ex.location || '') : '');
       if (place && place.lat != null) { obj.lat = place.lat; obj.lon = place.lon; }
@@ -4493,7 +4622,7 @@ if(pb17)D17.party()
         p.location=obj.location;p.placeId=obj.placeId
         if(!metrics.validLegs(obj)){toast(T('Проверьте даты рыбалки'));return}
       }
-      if(ex&&(start!==ex.startTime||end!==ex.endTime)&&getTripCatches(ex.id).some(c=>!metrics.validClock(c,obj))){
+      if(ex&&(ex.status!==status||start!==ex.startTime||end!==ex.endTime)&&getTripCatches(ex.id).some(c=>c.time!=null&&!metrics.validClock(c,obj))){
         setDisc('t-more-wrap','t-more',true);toast(timeConflict25(),{icon:'warning'});return;
       }
       obj.startRigId = rg.rigId; obj.startRigName = rg.rigName;
@@ -4506,6 +4635,7 @@ if(pb17)D17.party()
       guardedPut('trips', obj,tf.before25).then(reloadAllData).then(function () {
         closeModal('trip-modal');
         haptic(ex ? 15 : [20, 50, 20]);
+if(ex?.status==='active'&&end&&state.liveTripId===ex.id)closeLive();
         renderAll();
         if (!ex && status === 'active') {
           openLive(obj.id);
@@ -4551,6 +4681,8 @@ if(pb17)D17.party()
        МОДУЛЬ 19. ДЕТАЛИ РЫБАЛКИ И ИТОГИ
        ===================================================================== */
     function openTripDetail(id) {
+      if(!findTrip(id))id=keyFromUI(state.trips,id);
+      if(id==null)return;
       state.selectedTripId = id;
       $('detail-pane').classList.add('open');
       $('detail-pane').scrollTop = 0;
@@ -4566,7 +4698,7 @@ if(pb17)D17.party()
     }
     function speciesBreakdown(cs) {
       var m = {}, keys;
-      cs.forEach(function (c) { var s = c.species || 'Другое'; if (!m[s]) m[s] = { count: 0, weight: 0 }; m[s].count++; m[s].weight += metrics.weight(c); });
+      cs.forEach(function (c) { var s = D17.species(c.species); if (!m[s]) m[s] = { count: 0, weight: 0 }; m[s].count++; m[s].weight += metrics.weight(c); });
       keys = Object.keys(m).sort(function (a, b) { return m[b].count - m[a].count || m[b].weight - m[a].weight; });
       return keys.map(function (k, i) { return { name: k, count: m[k].count, weight: m[k].weight, color: 'var(--sp-' + (i % 5 + 1) + ')' }; });
     }
@@ -4594,7 +4726,7 @@ if(pb17)D17.party()
         '<div class="hero-sub">' + formatDate(trip.startTime) + (trip.endTime ? ' — ' + formatTime(trip.endTime) : '') + (trip.platform ? ' · ' + esc(tv(trip.platform)) : '') + '</div>' +
         '<div class="hero-tiles">' +
         '<div class="ht accent"><div class="ht-v num">' + tc.length + '</div><div class="ht-l">' + plural(tc.length, F_FISH) + '</div></div>' +
-        '<div class="ht"><div class="ht-v num">' + fmt1(w) + ('</div><div class="ht-l">' + T('кг') + '</div></div>') +
+        '<div class="ht"><div class="ht-v num">' + measured(tc,fmt1) + ('</div><div class="ht-l">' + T('кг') + '</div></div>') +
         '<div class="ht"><div class="ht-v num' + (live ? ' js-hm" data-start="' + trip.startTime : '') + '">' +
         (live ? formatHM(metrics.effort(trip)) : (trip.endTime && trip.endTime > trip.startTime ? formatHM(metrics.effort(trip)) : '—')) +
         '</div><div class="ht-l">' + (live ? T('идёт') : T('часов')) + '</div></div></div>' +
@@ -4605,7 +4737,7 @@ if(pb17)D17.party()
 
       html+=route38(trip,tc);
       if (tc.length) {
-        var mf = maxFish(tc), top = getTopLureForCatches(tc)||{label:T("Не указана"),lureType:"",color:"",count:0}, sp = speciesBreakdown(tc);
+        var mf = maxFish(tc)||{}, top = getTopLureForCatches(tc)||{label:T("Не указана"),lureType:"",color:"",count:0}, sp = speciesBreakdown(tc);
         html += ('<div class="section-h"><span>' + T('Итоги') + '</span></div><div class="sum-grid">') +
           '<div class="sum-card">' + fishIcon(mf.weight ? mf.species : 'Другое') + ('<div class="sum-l">' + T('Самая крупная') + '</div>') +
           '<div class="sum-v num">' + (mf.weight ? UI36.precise(mf.weight) + ('<small>' + T('кг') + '</small>') : '—') + '</div><div class="sum-s ellipsis">' + (mf.weight ? esc(speciesName(mf.species)) : T('Вес не указан')) + '</div></div>' +
@@ -4615,7 +4747,7 @@ if(pb17)D17.party()
           sp.map(function (s) { return '<span style="width:' + (s.count / tc.length * 100) + '%;background:' + s.color + ';"></span>'; }).join('') + '</div>' +
           sp.map(function (s) {
             return '<div class="legend-row"><span class="ldot" style="background:' + s.color + ';"></span>' + fishIcon(s.name) + '<span class="ellipsis">' + esc(speciesName(s.name)) + '</span>' +
-              '<span class="lv">' + s.count + (' ' + T('шт ·') + ' ') + kg(s.weight) + '</span></div>';
+              '<span class="lv">' + s.count + (' ' + T('шт ·') + ' ') + (s.weight?kg(s.weight):'—') + '</span></div>';
           }).join('') +
           '<div class="kv"><span>'+D17.L('На старте','Starting lure','На старті')+'</span><span>'+esc(lureLabel(tackleFrom(trip,'start'))||T('Не указана'))+'</span></div>'+
           '<div class="kv"><span>'+D17.L('Тип и цвет топ-приманки','Top lure type and colour','Тип і колір топ-приманки')+'</span><span>'+esc([tv(top.lureType),tv(top.color)].filter(Boolean).join(' / ')||'—')+'</span></div>' +
@@ -4623,7 +4755,7 @@ if(pb17)D17.party()
           '<button type="button" id="edit-lure46" class="btn btn-secondary w100 mt-12">'+ico('edit')+(tc.length===1?D17.L('Изменить приманку','Edit catch lure','Змінити приманку улову'):D17.L('Выбрать рыбу для правки','Choose a catch to edit','Вибрати рибу для зміни'))+'</button>'+
           '<button type="button" id="d-share2" class="btn btn-secondary btn-lg w100 mt-12">' + ico('share') + (T('Поделиться итогом') + '</button></div>');
       } else if (!live) {
-        html += ('<div class="section-h"><span>' + T('Итоги') + '</span></div><div class="card empty compact">') + ICONS.empty.float() + ('<div class="empty-t">' + T('Ничего не клюнуло') + '</div><div>' + T('Бывает! Зато теперь известно, где рыбы нет') + '</div></div>');
+html+='<div class="card empty compact">'+ICONS.empty.float()+local38('Улов не записан','No catch recorded','Улов не записано')+'</div>';
       }
 
       html += ('<div class="section-h"><span>' + T('Улов ·') + ' ') + tc.length + '</span>' + (tc.length ? ('<span style="text-transform:none;letter-spacing:0;font-weight:600;">' + T('свайп влево — удалить') + '</span>') : '') + '</div>';
@@ -4646,14 +4778,14 @@ if(pb17)D17.party()
         wrap.innerHTML = swipeDelHtml() + '<div class="swipe-content crow">' + fishIcon(c.species) + '<div class="crow-main">' +
           '<div class="crow-t ellipsis">' + esc(speciesName(c.species)) + (c.weight ? ' · <span class="num">' + UI36.precise(c.weight) + ('</span> ' + T('кг')) : '') + (c.length ? ' · ' + c.length + (' ' + T('см')) : '') +
           (c.quick ? ('<span class="quick-tag">' + T('быстро') + '</span>') : '') + '</div>' +
-          '<div class="crow-s ellipsis">' + formatTime(c.time)+(trip.legs38?' · '+esc(metrics.point(trip,c.time)):'') + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
+          '<div class="crow-s ellipsis">' + catchClock39(c)+(trip.legs38?' · '+esc(metrics.point(trip,c.time)):'') + ' · ' + esc(tackleTitle(c) || T('приманка не указана')) + (rigOf(c) ? ' · ' + esc(rigOf(c)) : '') + '</div>' +
           (c.note ? '<div class="crow-n ellipsis">' + esc(c.note) + '</div>' : '') + '</div>' +
           (th ? '<img src="' + th + '" alt="">' : '') + sendBtn9('fish',c.id,true) + '</div>';
         attachSwipe(wrap, {
           onTap: function () { openCatchModal(trip, c); },
           onDelete: function () { askDeleteCatch(c); },
           onLong: function () {
-            actionSheet(speciesName(c.species) + (c.weight ? ' · ' + kg(c.weight) : '') + ' · ' + formatTime(c.time), [
+            actionSheet(speciesName(c.species) + (c.weight ? ' · ' + kg(c.weight) : '') + ' · ' + catchClock39(c), [
               { label: T('Изменить'), fn: function () { openCatchModal(trip, c); } },
               { label: T('Удалить рыбу'), danger: true, fn: function () { deleteCatch(c); } }
             ]);
@@ -4989,7 +5121,7 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
       var places = new Map(), species = new Map(), lures = new Map();
       state.trips.forEach(function (t) { metrics.legs(t).forEach(p=>places.set(metrics.place(p),p.location||T('Без локации'))); });
       state.catches.forEach(function (c) {
-        species.set(c.species || 'Другое', speciesName(c.species));
+        species.set(D17.species(c.species), speciesName(D17.species(c.species)));
         if (c.lureType) lures.set(c.lureType, tv(c.lureType));
       });
       function select(key, title, values) {
@@ -5018,7 +5150,7 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
         toDateInputValue(prev.end) + '</div>' + (m.trips.length ?
           m.trips.length + ' ' + plural(m.trips.length, F_TRIP) + ' · ' + m.catches.length + ' ' + plural(m.catches.length,F_FISH) +
           ' · ' + fmt1(m.perTrip) + ' ' + T('рыб за выезд') + ' · ' + Math.round(100*m.success) + '% ' + T('с уловом') +
-          (m.timed ? ' · ' + fmt2(m.perHour) + ' ' + T('рыб/ч') + ' (' + m.timed + '/' + m.trips.length + ')' : '') : T('Нет данных')));
+          (m.perHour!=null ? ' · ' + fmt2(m.perHour) + ' ' + T('рыб/ч') + ' (' + m.timed + '/' + m.trips.length + ')' : '') : T('Нет данных')));
     }
     /* Переход в список с фильтром */
     function navToList(patch) {
@@ -5094,7 +5226,7 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
     function hoursChart(cs) {
       var h = [], i;
       for (i = 0; i < 24; i++) h.push(0);
-      cs.forEach(function (c) { if (c.time) h[new Date(c.time).getHours()]++; });
+      cs.forEach(function (c) { if (c.time) h[D17.hour(c)]++; });
       var max = Math.max.apply(null, h) || 1;
       var W = 340, H = 150, top = 16, base = 118, slot = W / 24, bw = slot * 0.7;
       var out = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + ('" role="img" aria-label="' + T('Улов по часам') + '">') +
@@ -5165,8 +5297,9 @@ window.shareCard9=share9;window.shareFish9=fish9;window.sendBtn9=sendBtn9
       /* Плитки */
       html += '<div class="tiles">' +
         tileH(trips.length, plural(trips.length, F_TRIP)) + tileH(cs.length, T('рыб всего')) +
-tileH(summary.weighed ? fmt2(total) : '—', T('Вес, кг')) + tileH(fmt1(summary.perTrip),T('рыб за выезд')) + tileH(summary.timed ? fmt2(summary.hours) : '—', T('На воде, ч')) + tileH(summary.timed ? fmt2(summary.perHour) : '—',T('рыб/ч'))+'</div>';
+tileH(summary.weighed ? fmt2(total) : '—', T('Вес, кг')) + tileH(fmt1(summary.perTrip),T('рыб за выезд')) + tileH(summary.timed ? fmt2(summary.hours) : '—', T('На воде, ч')) + tileH(summary.perHour!=null ? fmt2(summary.perHour) : '—',T('рыб/ч'))+'</div>';
 html+='<div class="footnote">'+T('Взвешено')+' · '+summary.weighed+'/'+cs.length+' · '+T('С длительностью')+' · '+summary.timed+'/'+trips.length+(trips.length<5?' · '+T('Мало наблюдений? Сравнивайте число выездов и часы, не только улов.'):'')+'</div>';
+html+='<div class="footnote">'+local38('Темп — от 1 часа ловли. Для старых записей без часового пояса используются часы устройства.','Rate from 1 hour of fishing. Older entries without a time zone use device time.','Темп від 1 години лову. Старі записи без часового поясу за часом пристрою.')+'</div>';
 html += statsCard(T('Улов по месяцам'), T('До 12 месяцев по дате старта'), monthsChart(trips, tm, cs, bounds));
 html+=D17.calendar(false,trips.map(t=>({t:t.startTime,p:filters.place?metrics.legs(t).find(p=>metrics.place(p)===filters.place)?.location:metrics.path(t),id:t.id,n:summary.groups[t.id].length})))
 
@@ -5175,7 +5308,7 @@ html+=D17.calendar(false,trips.map(t=>({t:t.startTime,p:filters.place?metrics.le
         var mt = tm[mf.tripId];
         html += '<div class="record" id="record-card" data-trip="' + esc(mf.tripId) + '"><div class="record-ill">' + fishIcon(mf.species, PAL.night) + '</div><div class="record-main">' +
           '<div class="record-l">' + ico('trophy') + (T('Рекорд') + '</div><div class="record-v num">') + UI36.precise(mf.weight) + ('<small>' + T('кг') + '</small></div>') +
-          '<div class="record-t ellipsis">' + esc(speciesName(mf.species)) + '</div><div class="record-s ellipsis">' + esc([formatDate(mf.time), mt && metrics.point(mt,mf.time), tackleTitle(mf)].filter(Boolean).join(' · ')) + '</div></div></div>';
+          '<div class="record-t ellipsis">' + esc(speciesName(mf.species)) + '</div><div class="record-s ellipsis">' + esc([catchClock39(mf,true), mt && metrics.point(mt,mf.time), tackleTitle(mf)].filter(Boolean).join(' · ')) + '</div></div></div>';
       }
 if(summary.badTime)html+='<p class="mut">'+D17.L('Рыбалки с ошибками времени исключены из расчёта рыб в час.','Trips with inconsistent times are excluded from fish per hour.','Риболовлі з помилками часу виключено з розрахунку риб за годину.')+'</p>';
       html+=D17.details()+'<div class="tiles">'+tileH(summary.weighed?fmt2(summary.mean):'—',T('Среднее, кг'))+tileH(summary.weighed,T('Взвешено'))+tileH(summary.timedFish,T('рыб всего')+' · '+T('С длительностью'))+'</div><div class="footnote">'+T('Вес только по взвешенным. Для рыб/ч взяты выезды с известной длительностью.')+'</div>'
@@ -5224,15 +5357,17 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           }) + '</div>';
 
         /* Топ приманок */
-        var lures = aggregate(cs, function (c) { return lureLabel(c) || T('Не указана'); }, tm).slice(0, 8);
-        html += statsCard(T('Топ приманок'), T('по числу рыб'), barRows(lures, {
+const unknownBait=cs.filter(c=>!knownBait(c)).length;
+if(unknownBait)html+='<div class="footnote">'+local38('Без приманки в записи','Lure not recorded','Без зазначеної приманки')+' · '+unknownBait+'/'+cs.length+'</div>';
+        var lures = aggregate(cs.filter(knownBait), function (c) { return lureLabel(c) || T('Не указана'); }, tm).slice(0, 8);
+        if(lures.length)html += statsCard(T('Топ приманок'), T('по числу рыб'), barRows(lures, {
           lead: function (it) { return lureIcon(it.sample.lureType, it.sample.color); },
           nav: function (it) { return { scope:{bait:it.key}, mode:'catches' }; }
         }));
 
         /* Рекорды по видам */
         var recs = Object.create(null);
-        cs.forEach(function (c) { if (!metrics.weight(c)) return; var k = c.species || 'Другое'; if (!recs[k] || (c.weight || 0) > (recs[k].weight || 0)) recs[k] = c; });
+cs.forEach(c=>{const k=D17.species(c.species);if(k!=='Другое'&&D17.better(c,recs[k]))recs[k]=c});
         var recKeys = Object.keys(recs).sort(function (a, b) { return (recs[b].weight || 0) - (recs[a].weight || 0); });
         if (recKeys.length) html += statsCard(T('Рекорды по видам'), '', recKeys.map(function (k) {
           var c = recs[k];
@@ -5242,7 +5377,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         }).join(''));
 
         /* По видам */
-        html += statsCard(T('По видам'), '', barRows(aggregate(cs, function (c) { return c.species || 'Другое'; }, tm).slice(0, 8), {
+        html += statsCard(T('По видам'), '', barRows(aggregate(cs, function (c) { return D17.species(c.species); }, tm).slice(0, 8), {
           lead: function (it) { return fishIcon(it.key); },
           nav: function (it) { return { species: it.key, mode: 'catches' }; }
         }));
@@ -5329,16 +5464,18 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     /* =====================================================================
        МОДУЛЬ 21. НАСТРОЙКИ
        ===================================================================== */
-    function lastBackup() { return parseInt(localStorage.getItem('fd_last_backup') || '0', 10); }
+    function lastBackup(){
+      try{return Number(localStorage.getItem('fd_checked_backup'))||0}catch{return 0}
+    }
     function otherRecords(){return [].concat(window.Carp?.sessions||[],window.Carp?.kits||[],window.Carp?.past||[],D17.manual||[],window.FD_SPOTS?.rows||[])}
     function needBackup() { var last = lastBackup(); return !!(state.trips.length || state.rigs.length || state.catches.length || state.places.length || otherRecords().length) && !(last && Date.now() - last <= 30 * DAY); }
     function dataSizes() {
       var photos = 0, text = 0;
       var measure = function (o) {
-        var p = 0;
+        var p = typeof o.photo==='string'?o.photo.length:0;
         (o.photos || []).forEach(function (ph) { p += (ph.full || '').length + (ph.thumb || '').length; });
         photos += p;
-        try { text += JSON.stringify(o).length - p; } catch (e) {}
+        try { text += new TextEncoder().encode(JSON.stringify(o)).byteLength - p; } catch (e) {}
       };
       state.trips.forEach(measure);
       state.catches.forEach(measure);
@@ -5353,7 +5490,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       var html = '';
       if (needBackup()) {
         html += '<div class="remind"><div class="remind-top"><span class="ri ri-warn">' + ico('warning') + ('</span><div><div class="remind-t">' + T('Пора сделать резервную копию') + '</div>') +
-          '<div class="remind-s">' + (last ? (T('Последняя копия —') + ' ') + formatDate(last) + T('. Прошло больше 30 дней.') : T('Копий ещё не было. Если телефон потеряется, рыбалки и снасти пропадут.')) + '</div></div></div>' +
+          '<div class="remind-s">' + (last ? (D17.L('Последняя сверка —','Last check —','Остання звірка —') + ' ') + formatDate(last) + T('. Прошло больше 30 дней.') : D17.L('Нет проверенной копии. Сохраните JSON и выберите файл для сверки.','No verified copy. Save the JSON and select it for comparison.','Немає перевіреної копії. Збережіть JSON і виберіть файл для звірки.')) + '</div></div></div>' +
           '<button type="button" class="btn btn-primary btn-lg w100" id="remind-backup">' + ico('exportJ') + (T('Сделать копию') + '</button></div>');
       }
       html += ('<div class="section-h"><span>' + T('Оформление') + '</span></div><div class="card" style="padding:12px;">') +
@@ -5374,10 +5511,11 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
 
       html += ('<div class="section-h"><span>' + T('Резервное копирование') + '</span></div><div class="group">') +
         gRow('btn-export-json', 'ri-accent', 'exportJ', T('Экспорт в JSON'), T('с фото и снастями')) +
+        gRow('btn-check-json','ri-info','check',D17.L('Сверить копию с журналом','Compare backup with diary','Звірити копію зі щоденником'),'JSON') +
         gRow('btn-import-json', 'ri-info', 'importJ', T('Импорт из JSON'), '') +
         gRow('btn-year20','ri-info','trophy',D17.L('Итоги года','Year in review','Підсумки року'),'PNG')+
         gRow('btn-export-csv', 'ri-info', 'table', D17.L('Отчёт за год','Annual report','Звіт за рік'), 'CSV') + '</div>' +
-        ('<div class="footnote">' + T('Последняя копия:') + ' ') + (last ? formatDate(last) : T('не выполнялась')) + '</div>';
+        ('<div class="footnote">' + D17.L('Последняя сверка файла','Last file comparison','Остання звірка файлу') + ' ') + (last ? formatDate(last) : T('не выполнялась')) + '</div>';
 
       html += ('<div class="section-h"><span>' + T('Данные') + '</span></div><div class="card">') +
         ('<div class="storage-top"><span style="font-weight:700;">' + T('Занято на устройстве') + '</span><span class="storage-v num" id="storage-v">') + fmtBytes(sz.photos + sz.text) + '</span></div>' +
@@ -5386,10 +5524,13 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         '<div class="counts"><div><b>' + state.trips.length + '</b>' + plural(state.trips.length, F_TRIP) + '</div><div><b>' + state.catches.length + '</b>' + plural(state.catches.length, F_FISH) + '</div><div><b>' + photoCount + ('</b>' + T('фото') + '</div></div></div>') +
         '<div class="group">' + gRow('btn-clear-hints', 'ri-danger', 'eraser', ('<span class="danger-text">' + T('Очистить подсказки') + '</span>'), '') + '</div>' +
         ('<div class="footnote">' + T('Все данные хранятся локально на устройстве (IndexedDB). Приложение работает без интернета.') + '</div>');
+html+='<label class="card" style="display:flex;align-items:center;gap:12px"><input type="checkbox" id="gps39">'+local38('Добавлять GPS к новым поимкам автоматически','Automatically add GPS to new catches','Автоматично додавати GPS до нових уловів')+'</label>';
 
       html += ('<div class="section-h"><span>' + T('О приложении') + '</span></div><div class="card about"><span class="about-ico">') + ICONS.app() + '</span>' +
-        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.8.8 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
+        ('<div><div class="about-t">' + T('Дневник рыбака') + '</div><div class="about-s">' + T('Версия') + ' 3.9.0 · ' + T('формат данных') + ' v3' + '</div><div class="about-s">' + T('Офлайн · без аккаунта · без рекламы') + '</div></div></div>');
       box.innerHTML = html;
+try{$('gps39').checked=localStorage.getItem('fdGPS39')!=='off'}catch{}
+$('gps39').onchange=e=>{try{localStorage.setItem('fdGPS39',e.target.checked?'on':'off')}catch{e.target.checked=!e.target.checked;toast(T('Не сохранено'))}};
       if (window.Carp) Carp.settings(box); updates.mount(box);
 
       $('toggle41').onclick=function(){switch41(this,resolvedTheme()==='night'?'day':'night')}
@@ -5400,6 +5541,11 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       $('btn-rigs').onclick = function () { switchTab('rigs'); };
       $('btn-places').onclick = openPlacesList;
       $('btn-export-json').onclick = exportJSON;
+      $('btn-check-json').onclick=()=>{
+        const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+        input.onchange=()=>{if(input.files[0])importJSONFile(input.files[0],true)};
+        input.click();
+      };
       $('btn-import-json').onclick = function () { $('import-json-input').click(); };
       $('btn-export-csv').onclick = ()=>D17.exportPanel(downloadFile);
       $('btn-year20').dataset.i20='2';
@@ -5439,6 +5585,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           ('<div class="kv"><span>' + T('Защищено от очистки') + '</span><span>') + (persisted === null ? '—' : persisted ? T('да') : T('нет')) + '</span></div>' +
           (ratio > QUOTA_WARN ? ('<div class="footnote danger-text" style="margin:10px 0 0;font-weight:700;">' + T('Заполнено на') + ' ') + Math.round(ratio * 100) + (T('%. Сделайте резервную копию и освободите место.') + '</div>') : '') +
           (persisted === false ? ('<button type="button" id="storage-persist-btn" class="btn btn-secondary w100 mt-12">' + T('Включить защиту от очистки') + '</button>') : '');
+        info.insertAdjacentHTML('beforeend','<div class="footnote">'+D17.L('Оценка браузера включает кэш. В фото учтены миниатюры и сохранённые файлы, включая отвязанные.','Browser estimate includes cache. Photos include thumbnails and retained files.','Оцінка браузера включає кеш. Фото включають мініатюри та збережені файли.')+'</div>');
         if ($('storage-persist-btn')) $('storage-persist-btn').onclick = function () {
           requestPersist().then(function (ok) { toast(ok ? T('Защита включена') : T('Браузер не разрешил защиту'), { icon: ok ? 'check' : 'info' }); renderSettings(); });
         };
@@ -5471,17 +5618,18 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     }
 
     /* ---- Экспорт: собираем из Blob-частей, по записи на строку ---- */
-    function exportRecordBlob(rec, sep) {
+    function exportRecordBlob(rec, sep, missing) {
       var photos = rec.photos || [];
       return Promise.all(photos.map(function (p) {
-        if (!p.id || p.full) return p;
+        if(p.full)return p;
+        if(!p.id){missing.push({record:rec.id,thumb:p.thumb});return null}
         return dbGet('photos', p.id).then(function (r) {
-          if (!r || !r.blob) throw new Error('Missing photo');
-          return readBlob(r.blob, 'readAsDataURL').then(function (u) { return { id: p.id, thumb: p.thumb, full: u }; });
+          if(!r?.blob?.size){missing.push({record:rec.id,photo:p.id,thumb:p.thumb});return null}
+          return readBlob(r.blob, 'readAsDataURL').then(function (u) { return {...p,full:u}; });
         });
       })).then(function (ph) {
         var o = copy(rec);
-        if (photos.length) o.photos = ph;
+        if (photos.length) o.photos = ph.filter(Boolean);
         return new Blob([JSON.stringify(o), sep]);
       });
     }
@@ -5494,12 +5642,11 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         tx.onabort=()=>no(tx.error);
       });
     }
-    function exportJSON() {
-      if(saving.backup)return;
-      saving.backup=true;let success=false;UI36.status($('btn-export-json'),0);
+    function buildBackup(missing){
       return Promise.resolve().then(async()=>{
         const [diary,trophies,spots,carp]=await locked25(async()=>{await recover25();return Promise.all([diarySnapshot(),window.FD_TROPHIES.all(),window.FD_SPOTS.all(),window.Carp.snapshot()])});
         if(!Array.isArray(trophies)||!Array.isArray(spots))throw Error('Unavailable');
+        if(diary[1].some(row=>Array.isArray(row.id)))throw Error(changed25());
         return [...diary.slice(0,3),trophies,spots,carp,...diary.slice(3)];
       }).then(function (r) {
 
@@ -5511,23 +5658,41 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         sections.forEach(function (sec, si) {
           chain = chain.then(function () { parts.push(new Blob(['"' + sec[0] + '":[\n'])); });
           sec[1].forEach(function (rec, i) {
-            chain = chain.then(function () { return exportRecordBlob(rec, i < sec[1].length - 1 ? ',\n' : '\n'); }).then(function (b) {
+            chain = chain.then(function () { return exportRecordBlob(rec, i < sec[1].length - 1 ? ',\n' : '\n',missing); }).then(function (b) {
               parts.push(b);
               if(++done===total||done%10===0)UI36.status($('btn-export-json'),done/total);
             });
           });
           chain = chain.then(function () { parts.push(new Blob([si < sections.length - 1 ? '],\n' : ']}\n'])); });
         });
-        return chain.then(function () { return new Blob(parts, { type: 'application/json' }); });
-      }).then(function (blob) {
+        return chain.then(()=>{
+          if(missing.length){
+            parts.pop();
+            parts.push('],\n"missingPhotos":'+JSON.stringify(missing)+'}\n');
+          }
+          return new Blob(parts,{type:'application/json'});
+        });
+      });
+    }
+    function exportJSON(){
+      if(saving.backup||saving.restore)return;
+      saving.backup=true;let success=false;UI36.status($('btn-export-json'),0);
+      const missing=[];
+      return buildBackup(missing).then(blob=>{
         hideToast();
-        return downloadFile('fishing-backup-' + toLocalInputValue().slice(0, 10) + '.json', blob, 'application/json');
+        const suffix=new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+        if(missing.length){
+          actionSheet(D17.L('Неполная копия. Отсутствуют оригиналы фото','Partial copy. Missing photo files','Неповна копія. Відсутні файли фото')+' · '+missing.length,
+            [{label:D17.L('Скачать сохранившиеся данные','Download remaining data','Завантажити наявні дані'),
+              fn:()=>downloadFile('fishing-PARTIAL-'+suffix,blob,'application/json')}]);
+          return null;
+        }
+        return downloadFile('fishing-backup-'+suffix,blob,'application/json');
       }).then(function (ok) {
+        if(ok===null)return;
         if (!ok) { toast(T('Копия не сохранена'), { icon: 'info' }); return; }
-        try { localStorage.setItem('fd_last_backup', String(Date.now())); } catch (e) {}
-        haptic(15);
-        if (state.activeTab === 'settings') renderSettings();
-        success=true;toast(T('Резервная копия создана'), { icon: 'check' });
+        success=true;haptic(15);
+        actionSheet(D17.L('Проверьте, что JSON сохранён в «Файлах». В настройках выберите «Сверить копию с журналом».','Check that the JSON was saved in Files. Select Compare backup with diary in Settings.','Перевірте, що JSON збережено у Файлах. У налаштуваннях виберіть звірку копії.'),[]);
       })['catch'](function (e) { if (e !== 'empty') toast(T('Не удалось создать копию'), { icon: 'warning' }); }).finally(()=>{saving.backup=false;UI36.finish($('btn-export-json'),success)});
     }
 
@@ -5551,18 +5716,38 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       if (!r || !r.id || seen.has(key) || (r.photos && !Array.isArray(r.photos))) throw new Error('json');
       seen.add(key);
       if(!['number','string'].includes(typeof r.id))throw Error('json');
+      if(section==='trophies'&&r.photo!=null&&typeof r.photo!=='string')throw Error('json');
       for(const p of r.photos||[]){
         if(!p||typeof p.full!=='string'||!/^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}$/i.test(p.full)||p.full.split(',')[1].length%4!==0)throw Error('json');
-        if(p.id&&!['number','string'].includes(typeof p.id))throw Error('json');
+        if(p.id!=null&&(!p.id||!['number','string'].includes(typeof p.id)))throw Error('json');
+        if(p.thumb!=null&&typeof p.thumb!=='string')throw Error('json');
       }
-      if (section === 'trips' && (!Number.isFinite(r.startTime)||!metrics.validLegs(r))) throw new Error('json');
-      if (section === 'spots' && (!Number.isFinite(r.lat) || !Number.isFinite(r.lon))) throw new Error('json');
-      if (section === 'trophies' && !r.species) throw new Error('json');
-      if (section === 'catches' && !r.tripId) throw new Error('json');
+      if(typeof r.id==='number'&&!Number.isSafeInteger(r.id))throw Error('json');
+      if(['spots','places','catches','trips'].includes(section)){
+        if(section==='spots'||r.lat!=null||r.lon!=null){
+          if(!Number.isFinite(r.lat)||!Number.isFinite(r.lon)||Math.abs(r.lat)>90||Math.abs(r.lon)>180)throw Error('json');
+        }
+      }
+      if(section==='trips'){
+        if(!Number.isFinite(r.startTime)||r.startTime<=0||r.startTime>Date.now()||
+          (r.endTime!=null&&(!Number.isFinite(r.endTime)||r.endTime<r.startTime||r.endTime>8640000000000000))||
+          (r.status!=null&&!['active','finished'].includes(r.status))||!metrics.validLegs(r))throw Error('json');
+      }
+      if(section==='trophies'&&(!r.species||typeof r.species!=='string'))throw Error('json');
+      if(section==='catches'&&(!r.tripId||!['string','number'].includes(typeof r.tripId)||
+        (r.time!=null&&(!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()))))throw Error('json');
+      if(['places','rigs'].includes(section)&&typeof r.name!=='string')throw Error('json');
+      for(const field of ['note','location','species','lureType','color','model'])
+        if(r[field]!=null&&typeof r[field]!=='string')throw Error('json');
       if (section === 'catches' || section === 'trophies') {
         if (r.weight != null && typeof r.weight === 'string') r.weight = Number(r.weight.replace(',','.'));
         if (r.weight != null && (!Number.isFinite(r.weight) || r.weight < 0)) throw new Error('json');
       }
+    }
+    // Only the reserved array key from broken version 389 exports is metadata.
+    // Never replay its contents from an external file.
+    function oldJournal(section,row){
+      return section==='lures'&&Array.isArray(row?.id)&&row.id.length===1&&row.id[0]==='fd-import-25'&&Array.isArray(row.parts);
     }
     function eachChunkedRecord(file, cb) {
       var section = null, structure = [], sectionNames=new Set();
@@ -5571,9 +5756,10 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         var t = ln.trim(), m = /^"(\w+)":\[$/.exec(t);
         if (section && t.charAt(0) === '{') {
           var rec = JSON.parse(t.replace(/,$/, ''));
-          checkImport(section, rec, seen);
-          structure.push(t.slice(-1) === ',' ? '0,' : '0');
-          return cb(section, rec);
+          structure.push(t.slice(-1)===','?'0,':'0');
+          if(oldJournal(section,rec))return;
+          checkImport(section,rec,seen);
+          return cb(section,rec);
         }
         if (section && t && t.charAt(0) !== ']') throw new Error('json');
         if (m) {
@@ -5585,7 +5771,9 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       }).then(function () {
         /* Проверяем скобки и разделители без хранения фотографий в памяти. */
         const skeleton=JSON.parse(structure.join('\n'));
-        if(!skeleton||skeleton.app!=='FishingDiary'||skeleton.version>3)throw Error('json');
+        if(!skeleton||skeleton.app!=='FishingDiary'||skeleton.version!==3||skeleton.format!=='chunked'||
+          !['trips','catches','places','lures','rigs','trophies','spots'].every(s=>sectionNames.has(s)&&Array.isArray(skeleton[s])))throw Error('json');
+        return {partial:skeleton.missingPhotos?.length||0};
       });
     }
     function dataUrlToBlob(u) { return fetch(u).then(function (r) { return r.blob(); }); }
@@ -5605,6 +5793,10 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error(changed25()));
           for(const {name,items} of part.stores){
             const os=tx.objectStore(name);
+            if(!undo&&part.name==='FDCarp'&&name==='sessions'&&items.some(x=>!x.after.end)){
+              const existing=os.getAll();
+              existing.onsuccess=()=>{if(existing.result.some(x=>!x.end))tx.abort()};
+            }
             for(const {before,after} of items){
               const q=os.get(after.id);
               q.onsuccess=()=>{
@@ -5623,82 +5815,159 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     async function recover25(){
       const journal=await dbGet('lures',journalKey25);
       if(!journal)return;
+      if(!navigator.locks)throw Error(D17.L('Для безопасного восстановления нужен браузер с Web Locks.','Recovery requires Web Locks.','Відновлення потребує Web Locks.'));
       for(const part of journal.parts)await aux25(part,true);
-      await dbDelete('lures',journalKey25);
+      // An IndexedDB array key is a single key. Never flatten this list.
+      await writeTogether({lures:{items:[journalKey25],remove:true}},(tx,fail)=>expectRow(tx,fail,'lures',journal));
+      if(await dbGet('lures',journalKey25))throw Error(changed25());
       await Promise.all([window.Carp.reload(),window.FD_SPOTS.reload(),window.FD_TROPHIES.refresh()]);
     }
-    async function photo25(p,photos){
+    async function photo25(p,photos,pending){
       if(!p.id)return p;
       const blob=await dataUrlToBlob(p.full);
       let id=p.id;
       for(let n=1;;n++){
-        const existing=photos.get(id)||await dbGet('photos',id);
-        if(!existing){photos.set(id,{id,blob,createdAt:Date.now()});break}
+        const existing=pending.get(id)||photos.get(id)||await dbGet('photos',id);
+        if(!existing){
+          // A malformed image must not make an otherwise complete archive appear usable.
+          const url=URL.createObjectURL(blob),image=new Image();
+          try{
+            image.src=url;await image.decode();
+            if(!image.naturalWidth||!image.naturalHeight)throw Error('json');
+          }finally{URL.revokeObjectURL(url)}
+          pending.set(id,{id,blob,createdAt:Date.now()});break;
+        }
         if(existing.blob?.size===blob.size){
           const a=new Uint8Array(await blob.arrayBuffer()),b=new Uint8Array(await existing.blob.arrayBuffer());
           if(a.every((v,i)=>v===b[i]))break;
         }
         id=String(p.id)+'-copy-'+n;
       }
-      return {id,thumb:p.thumb};
+      return Object.fromEntries(Object.entries({...p,id}).filter(([key])=>key!=='full'));
     }
-    function makeImporter(){
-      const batch=Object.create(null),photos=new Map();
-      async function add(name,row){
-        if(row.photos&&!['spots','trophies','carp','carpKits'].includes(name)){
-          for(let i=0;i<row.photos.length;i++)row.photos[i]=await photo25(row.photos[i],photos);
-        }
-        (batch[name]??=[]).push(row);
+    async function prepareRestore(src){
+      const [diary,trophies,spots,[carp,carpKits]]=await Promise.all([
+        diarySnapshot(),FD_TROPHIES.all(),FD_SPOTS.all(),Carp.snapshot()
+      ]);
+      const [places,lures,rigs,trips,catches]=diary;
+      if(lures.some(r=>Array.isArray(r.id)))throw Error(changed25());
+      const mainStores={places,lures,rigs,trips,catches};
+      const base={...mainStores,trophies,spots,carp,carpKits};
+      const index={},batch={},photos=new Map(),touched=new Set(),matchedFish=[];
+      const summary={fresh:0,same:0,conflict:0,missing:0,withoutTime:0,pictures:0};
+      for(const [name,rows] of Object.entries(base)){
+        index[name]=new Map(rows.map(r=>[String(r.id),r]));
+        if(index[name].size!==rows.length)throw Error(changed25());
+        batch[name]=[];
       }
-      async function finish(){
-        const trips=await dbGetAll('trips'),merged=new Map(trips.map(t=>[t.id,t]));
-        for(const t of batch.trips||[])merged.set(t.id,t);
-        if(batch.trips&&[...merged.values()].filter(t=>t.status==='active').length>1)throw Error('spin-active');
-        if(batch.catches?.some(c=>!merged.has(c.tripId)))throw Error('missing-trip');
-        const parts=[];
-        function stage(name,entries){
-          const stores=[];
-          for(const [key,store,prior] of entries){
-            if(!batch[key])continue;
-            const old=new Map(prior.map(o=>[o.id,o]));
-            const items=batch[key].map(row=>{
-              const before=old.get(row.id);
-              const after=name==='FDCarp'?{...row,rev:(before?.rev||0)+1}:row;
-              return {before,after};
-            });
-            stores.push({name:store,items});delete batch[key];
+      function equal(a,b){
+        if(a===b)return true;
+        if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+        const keys=Object.keys(a).filter(k=>a[k]!==undefined);
+        return keys.length===Object.keys(b).filter(k=>b[k]!==undefined).length&&
+          keys.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&equal(a[k],b[k]));
+      }
+      async function add(name,row){
+        const local=index[name].get(String(row.id));
+        const prior=name==='catches'||name==='trophies'?savedFish25(local):local;
+        if(prior&&prior.id!==row.id)throw Error('json');
+        if(name==='catches'&&row.time==null)summary.withoutTime++;
+        if(name==='trophies'&&row.photo)summary.pictures++;
+        if(row.photos&&!['spots','trophies','carp','carpKits'].includes(name)){
+          const pending=new Map();
+          const refs=[];
+          for(const image of row.photos){
+            summary.pictures++;
+            const ref=await photo25(image,photos,pending);
+            refs.push(ref);
           }
-          if(stores.length)parts.push({name,stores});
+          row={...row,photos:refs};
+          // Do not store files belonging to a skipped conflicting record.
+          if(!prior||equal(prior,row))for(const [id,p] of pending)photos.set(id,p);
         }
-        if(batch.carp||batch.carpKits){
-          const [rows,kits]=await window.Carp.snapshot(),all=new Map(rows.map(s=>[s.id,s]));
-          for(const row of batch.carp||[])all.set(row.id,row);
-          if([...all.values()].filter(s=>!s.end).length>1)throw Error('active-conflict');
-          stage('FDCarp',[['carp','sessions',rows],['carpKits','kits',kits]]);
+        if(prior){
+          if(equal(prior,row)){
+            summary.same++;
+            if(name==='catches')matchedFish.push(row);
+          }
+          else summary.conflict++;
+          return;
         }
-        if(batch.spots)stage('FDSpots',[['spots','spots',await window.FD_SPOTS.all()]]);
-        if(batch.trophies)stage('FDTrophies',[['trophies','manual',await window.FD_TROPHIES.all()]]);
-        const groups=Object.fromEntries(Object.entries(batch).map(([name,items])=>[name,{items}]));
-        if(photos.size)groups.photos={items:[...photos.values()],insertOnly:true};
+        batch[name].push(row);summary.fresh++;
+      }
+      await src.run({add,finish:()=>{}});
+      // Decode images stored inline by legacy versions as well.
+      for(const rows of Object.values(batch))for(const row of rows){
+        for(const data of [row.photo,...(row.photos||[]).map(p=>p.full)]){
+          if(!data||typeof data!=='string')continue;
+          if(!data.startsWith('data:image/'))throw Error('json');
+          const image=new Image();image.src=data;await image.decode();
+        }
+      }
+      for(const name of Object.keys(base))summary.missing+=base[name].length;
+      summary.missing-=summary.same+summary.conflict;
+      summary.newPhotos=photos.size;
+      const merged=new Map(trips.concat(batch.trips).map(r=>[r.id,r]));
+      if([...merged.values()].filter(r=>r.status==='active').length>1)throw Error('spin-active');
+      if(carp.concat(batch.carp).filter(r=>!r.end).length>1)throw Error('active-conflict');
+      for(const c of matchedFish.concat(batch.catches)){
+        const parent=merged.get(c.tripId);
+        if(!parent)throw Error('missing-trip');
+        if(c.time!=null&&!metrics.validClock(c,parent))throw Error('time');
+      }
+      for(const t of batch.trips)touched.add(t.id);
+      if(catches.some(c=>touched.has(c.tripId)&&c.time!=null&&!metrics.validClock(c,merged.get(c.tripId))))throw Error('time');
+
+      const parts=[],groups={};
+      function stage(name,mapping){
+        const stores=[];
+        for(const [key,store] of Object.entries(mapping)){
+          if(batch[key].length)stores.push({name:store,items:batch[key].map(after=>({after}))});
+        }
+        if(stores.length)parts.push({name,stores});
+      }
+      stage('FDCarp',{carp:'sessions',carpKits:'kits'});
+      stage('FDSpots',{spots:'spots'});
+      stage('FDTrophies',{trophies:'manual'});
+      for(const name of Object.keys(mainStores)){
+        groups[name]={items:batch[name],insertOnly:true};
+      }
+      if(photos.size)groups.photos={items:[...photos.values()],insertOnly:true};
+      const matches=!src.partial&&!summary.fresh&&!summary.conflict&&!summary.missing&&!photos.size;
+      async function commit(){
+        if(!summary.fresh&&!photos.size)return;
+        // Preflight is advisory. IndexedDB still decides whether the transaction fits.
+        const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+        const bytes=Array.from(photos.values()).reduce((n,p)=>n+p.blob.size,0);
+        if(estimate?.quota&&bytes>estimate.quota-estimate.usage)throw new DOMException('Storage','QuotaExceededError');
+        if(parts.length&&!navigator.locks)throw Error('locks');
+        if(await dbGet('lures',journalKey25))throw Error(changed25());
+        const marker={id:journalKey25,parts,token:uid()};
         if(parts.length){
-          await writeTogether({lures:{items:[{id:journalKey25,parts}],insertOnly:true}});
-          (groups.lures??={items:[]}).clearJournal=true;
+          await writeTogether({lures:{items:[marker],insertOnly:true}});
+          groups.lures.clearJournal=true;
         }
         try{
           for(const part of parts)await aux25(part,false);
           await writeTogether(groups,(tx,fail)=>{
-            const q=tx.objectStore('trips').getAll();
-            q.onsuccess=()=>{if(JSON.stringify(q.result)!==JSON.stringify(trips))fail(changed25())};
+            for(const name of Object.keys(mainStores)){
+              const q=tx.objectStore(name).getAll();
+              q.onsuccess=()=>{
+                const rows=name==='lures'?q.result.filter(r=>!Array.isArray(r.id)):q.result;
+                if(!equal(rows,base[name]))fail(changed25());
+              };
+            }
+            if(parts.length)expectRow(tx,fail,'lures',marker);
           });
         }catch(e){if(parts.length)await recover25();throw e}
-        if(parts.length)await Promise.all([window.Carp.reload(),window.FD_SPOTS.reload()]);
+        await Promise.all([Carp.reload(),FD_SPOTS.reload(),FD_TROPHIES.refresh()]);
       }
-      return {add,finish};
+      return {summary,matches,commit};
     }
     function scanChunked(file) {
       var counts = {}, active=[];
-      return eachChunkedRecord(file, function (s,r) { if(s==="carp"&&!r.end)active.push(r.id); counts[s] = (counts[s] || 0) + 1; }).then(function () {
-        return { active, counts: counts, run: function (imp) {
+      return eachChunkedRecord(file, function (s,r) { if(s==="carp"&&!r.end)active.push(r.id); counts[s] = (counts[s] || 0) + 1; }).then(function (meta) {
+        return { ...meta, active, counts: counts, run: function (imp) {
           return eachChunkedRecord(file, imp.add).then(imp.finish);
         } };
       });
@@ -5711,42 +5980,79 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         var seen = new Set(), lists = {}, counts = {};
         ['trips', 'catches', 'places', 'lures', 'rigs', 'trophies', 'spots','carp','carpKits'].forEach(function (s) {
           if(s in data&&!Array.isArray(data[s]))throw Error('json');lists[s] = data && Array.isArray(data[s]) ? data[s] : [];
+          if(s==='lures')lists[s]=lists[s].filter(row=>!oldJournal(s,row));
           lists[s].forEach(function (r) { checkImport(s,r,seen); });
           counts[s] = lists[s].length;
         });
-        return { active: lists.carp.filter(s=>!s.end).map(s=>s.id), counts: counts, run: function (imp) {
+        return { partial:data.missingPhotos?.length||0,active: lists.carp.filter(s=>!s.end).map(s=>s.id), counts: counts, run: function (imp) {
           return Object.keys(lists).reduce(function (p, s) {
             return lists[s].reduce(function (q, r) { return q.then(function () { return imp.add(s, r); }); }, p);
           }, Promise.resolve()).then(imp.finish);
         } };
       });
     }
-    function importJSONFile(file) {
-      readBlob(file.slice(0, 1024), 'readAsText').then(function (head) {
-        return /"format"\s*:\s*"chunked"/.test(head) ? scanChunked(file)['catch'](function (e) { if (e instanceof SyntaxError) throw new Error('json'); throw e; }) : scanLegacy(file);
-      }).then(function (src) {
-        var c = src.counts, t = c.trips || 0, f = c.catches || 0, rg = c.rigs || 0, tr = c.trophies || 0;
-        if (!t && !f && !c.places && !c.lures && !rg && !tr && !c.spots && !c.carp && !c.carpKits) { toast(T('В файле нет данных'), { icon: 'warning' }); return; }
-        var what = [t + ' ' + plural(t, F_TRIP), f + ' ' + plural(f, F_FISH), rg + ' ' + plural(rg, F_RIG)];
-        if(c.carpKits)what.push(D17.L('Карповые комплекты','Carp setups','Коропові комплекти')+' · '+c.carpKits);
-        if (c.carp) what.push(D17.L('Карповые сессии','Carp sessions','Коропові сесії')+' · ' + c.carp);
-        if (c.places) what.push(T('Водоёмы') + ' · ' + c.places);
-        if (c.spots) what.push(T('Мои точки') + ' · ' + c.spots);
-        if (tr) what.push(tr + ' ' + plural(tr, I18N.forms.trophy));
-        confirmSheet(TF('Импортировать: {what}? Записи, которые уже есть, будут обновлены, остальные данные не пострадают.', { what: what.join(', ') }), T('Импортировать'), function () {
-          toast(T('Импорт…'), { icon: 'importJ', duration: 60000 });
-          Promise.resolve().then(async()=>{
-            return locked25(async()=>{await recover25();await src.run(makeImporter())});
-          }).then(function () { return migratePlaces(true)['catch'](noop); }).then(reloadAllData)
-            .then(function () { renderAll(); if (window.FD_TROPHIES) window.FD_TROPHIES.refresh().then(()=>{if(state.activeTab==='settings')renderSettings()}); haptic(20); toast(T('Импорт завершён'), { icon: 'check' }); }).catch(async e=>{
-            await reloadAllData().then(renderAll).catch(noop);
-            if(e.message==='spin-active')return toast(D17.L('Две активные рыбалки. Импорт отменён.','Two active trips. Import cancelled.','Дві активні риболовлі. Імпорт скасовано.'),{icon:'warning'});
-            if(e.message==='missing-trip')return toast(D17.L('Для части улова нет рыбалки. Импорт отменён.','Missing trip for a catch. Import cancelled.','Для частини улову немає риболовлі. Імпорт скасовано.'),{icon:'warning'});
-            if(e.message==='active-conflict')return toast(D17.L('Две активные карповые сессии. Импорт отменён.','Two active carp sessions. Import cancelled.','Дві активні коропові сесії. Імпорт скасовано.'),{icon:'warning'});
-            onDbError(e);
-          });
-        }, true);
-      })['catch'](function (e) { toast(e && e.message === 'json' ? T('Проверьте формат, записи и повторяющиеся ID') : T('Не удалось прочитать файл'), { icon: 'warning' }); });
+    function restoreError(e){
+      const L=D17.L;
+      const errors={
+        'spin-active':L('Две активные рыбалки. Сначала завершите одну.','Two active trips. Finish one first.','Дві активні риболовлі. Спочатку завершіть одну.'),
+        'active-conflict':L('Две активные карповые сессии','Two active carp sessions','Дві активні коропові сесії'),
+        'missing-trip':L('Для части улова нет рыбалки','Missing parent trip','Для частини улову немає риболовлі'),
+        time:T('Проверьте время улова и границы рыбалки'),
+        locks:L('Для восстановления нескольких баз нужен браузер с Web Locks.','Restoring multiple databases requires Web Locks.','Для відновлення кількох баз потрібні Web Locks.'),
+        json:T('Проверьте формат, записи и повторяющиеся ID')
+      };
+      actionSheet(errors[e.message]||(isQuotaError(e)?T('Не хватает места на устройстве'):e.message||T('Не удалось прочитать файл')),[]);
+    }
+    async function readBackup(file){
+      const head=await readBlob(file.slice(0,1024),'readAsText');
+      const src=await (/"format"\s*:\s*"chunked"/.test(head)?scanChunked(file):scanLegacy(file));
+      if(!Object.values(src.counts).some(Boolean))throw Error('json');
+      return src;
+    }
+    async function importJSONFile(file,verify=false){
+      if(saving.restore||saving.backup)return;
+      const L=D17.L;
+      saving.restore=true;
+      try{
+        toast(L('Проверяем файл…','Checking file…','Перевіряємо файл…'),{duration:60000});
+        const src=await readBackup(file);
+        const plan=await locked25(()=>prepareRestore(src));
+        const s=plan.summary;
+        const stats=[
+          [L('Новых','New','Нових'),s.fresh],
+          [L('Совпадают','Identical','Збігаються'),s.same],
+          [L('Отличаются','Different','Відрізняються'),s.conflict],
+          [L('Только на устройстве','Local only','Лише на пристрої'),s.missing],
+          [L('Файлов фото к добавлению','New photo files','Нових файлів фото'),s.newPhotos],
+          [L('Без времени улова','Catch time unknown','Без часу улову'),s.withoutTime],
+          [L('Неполная копия. Нет фото','Partial copy. Missing photos','Неповна копія. Немає фото'),src.partial]
+        ].filter((x,i)=>i<4||x[1]).map(x=>x.join(' · ')).join(' / ');
+        if(verify){
+          const ok=plan.matches&&!src.partial;
+          if(ok){
+            try{localStorage.setItem('fd_checked_backup',String(Date.now()))}catch{}
+            if(state.activeTab==='settings')renderSettings();
+          }
+          actionSheet((ok?L('Файл совпадает с журналом и фото.','File matches diary and photos.','Файл збігається зі щоденником та фото.'):
+            L('Файл отличается. Данные не изменены.','File differs. No changes made.','Файл відрізняється. Дані не змінено.'))+' '+stats,[]);
+          return;
+        }
+        const note=L('Существующие записи и фото останутся без изменений.','Existing records and photos will be kept.','Наявні записи та фото не зміняться.');
+        const contents=[T('Рыбалки')+' · '+(src.counts.trips||0),T('Уловы')+' · '+(src.counts.catches||0),
+          L('Сессии','Sessions','Сесії')+' · '+(src.counts.carp||0),T('Фото')+' · '+s.pictures].join(' / ');
+        if(!s.fresh&&!s.newPhotos){actionSheet(note+' '+stats,[]);return}
+        confirmSheet(contents+'. '+note+' '+stats,L('Добавить недостающее','Add missing data','Додати відсутнє'),async()=>{
+          if(saving.restore||saving.backup)return;
+          saving.restore=true;
+          try{
+            await locked25(plan.commit);
+            await reloadAllData();renderAll();haptic(20);
+            actionSheet(T('Импорт завершён')+'. '+stats,[]);
+          }catch(e){restoreError(e)}
+          finally{saving.restore=false}
+        },true);
+      }catch(e){restoreError(e)}
+      finally{saving.restore=false;hideToast()}
     }
 
     /* =====================================================================
@@ -6010,7 +6316,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
         var b = e.target.closest ? e.target.closest('[data-pf]') : null;
         if (!b) return;
         haptic(8);
-        tf.platform = b.getAttribute('data-pf');
+        tf.platform = tf.platform===b.dataset.pf?'':b.getAttribute('data-pf');
         renderPlatformTiles();
       };
       $('t-start-btn').onclick = function () {
@@ -6035,7 +6341,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
           } });
           return;
         }
-        var id = b.getAttribute('data-pl');
+        var id = keyFromUI(state.places,b.getAttribute('data-pl'));if(id==null)return;
         tf.placeId = tf.placeId === id ? null : id;
         renderPlaceChips();
       };
@@ -6045,11 +6351,11 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       $('places-add-btn').onclick = function () { openPlaceModal(null, {}); };
       $('places-body').onclick = function (e) {
         var star = e.target.closest ? e.target.closest('[data-star]') : null;
-        if (star) { toggleFavorite(star.getAttribute('data-star')); return; }
+        if (star) { toggleFavorite(keyFromUI(state.places,star.getAttribute('data-star'))); return; }
         if (e.target.closest && e.target.closest('#pick-cancel')) { pl.pick = null; renderPlacesList(); return; }
         var row = e.target.closest ? e.target.closest('[data-pid]') : null;
         if (!row) return;
-        var id = row.getAttribute('data-pid');
+        var id = keyFromUI(state.places,row.getAttribute('data-pid'));if(id==null)return;
         if (pl.pick) confirmMerge(pl.pick, id); else openPlaceModal(findPlace(id), {});
       };
       $('place-cancel-btn').onclick = function () { closeModal('place-modal'); };
@@ -6081,7 +6387,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       $('rig-add-btn').onclick = function () { haptic(8); openRigModal(null, {}); };
       $('rigs-box').onclick = function (e) {
         var card = e.target.closest ? e.target.closest('[data-rid]') : null;
-        if (card) { haptic(6); openRigModal(findRig(card.getAttribute('data-rid')), {}); }
+        if (card) { haptic(6); const k=keyFromUI(state.rigs,card.getAttribute('data-rid'));if(k!=null)openRigModal(findRig(k), {}); }
       };
       $('rig-cancel-btn').onclick = function () { closeModal('rig-modal'); };
       $('rig-save-btn').onclick = saveRig;
@@ -6100,8 +6406,8 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       $('catch-save-btn').onclick = function () { saveCatchFromModal(false); };
       $('catch-save-more-btn').onclick = function () { saveCatchFromModal(true); };
       $('catch-del-btn').onclick = function () {
-        var c = findCatch(state.editingCatchId);
-        if (!c) return;
+        var c = cf.before25;
+        if (!c||c.id!==state.editingCatchId) return;
         confirmSheet(T('Удалить эту рыбу из улова?'), T('Удалить рыбу'), function () { closeModal('catch-modal'); deleteCatch(c); });
       };
       $('c-species').onclick = function (e) {
@@ -6212,11 +6518,17 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
       for (var i = 0; i < hm.length; i++) hm[i].textContent = formatHM(getActiveTrip()?metrics.effort(getActiveTrip()):0);
     }, 1000);
     requestPersist(); initServiceWorker();
-    openDB().then(()=>locked25(recover25)).then(function () { return migratePlaces(false)['catch'](noop); }).then(reloadAllData).then(function () {
-      setTimeout(gcPhotos, 1500); checkQuota();
+    openDB().then(()=>locked25(recover25)).then(function () { return migratePlaces(false); }).then(reloadAllData).then(function () {
+      checkQuota();
       renderAll();
       if (state.activeTab !== 'rigs') renderRigs();
     }).catch(function (err) {
+      const error=document.createElement('div');
+      error.className='card danger-text';error.setAttribute('role','alert');
+      error.textContent=D17.L('Журнал не загружен. Закройте другие окна и повторите. Не очищайте данные сайта. ','Diary unavailable. Close other windows and retry. Keep site data. ','Щоденник не завантажено. Закрийте інші вікна й повторіть. Не очищайте дані сайту. ')+err.message;
+      const retry=document.createElement('button');retry.className='btn btn-secondary';retry.textContent=T('Повторить');
+      retry.onclick=()=>location.reload();error.append(retry);
+      document.body.append(error);error.style.cssText='position:fixed;inset:15% 5% auto;z-index:100000;padding:20px;background:var(--surface)';
       $('list-box').innerHTML = '<div class="card danger-text" style="font-weight:700;">' + esc(err.message) + '</div>';
     });
 
@@ -6280,8 +6592,17 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     });
   }
   function manualAll() { return tx('readonly', function (s) { return s.getAll(); }).then(function (r) { return r || []; }, function () { return []; }); }
-  function manualPut(o) { return tx('readwrite', function (s) { s.put(o); }); }
-  function manualDel(id) { return tx('readwrite', function (s) { s['delete'](id); }); }
+  function writeManual(next,prior){
+    return tx('readwrite',store=>{
+      if(!prior){store.add(next);return}
+      const q=store.get(prior.id);
+      q.onsuccess=()=>{
+        if(JSON.stringify(q.result)!==JSON.stringify(prior)){store.transaction.abort();return}
+        if(next)store.put({...prior,...next});
+        else store.delete(prior.id);
+      };
+    });
+  }
   function putMany(list) {
     return tx('readwrite', function (s) { list.forEach(function (o) { if (o && o.id && o.species) s.put(o); }); });
   }
@@ -6310,16 +6631,15 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     diary.trips.forEach(function (t) { loc[t.id] = t; });
     diary.catches.slice().sort(function (a, b) { return (a.time || 0) - (b.time || 0); }).forEach(function (c) {
       if (!Object.prototype.hasOwnProperty.call(loc,c.tripId)) return;
-      var sp = c.species || 'Другое';
+var sp=D17.species(c.species);if(sp==='Другое')return;
       count[sp] = (count[sp] || 0) + 1;
-      if (!(c.weight > 0)) return;
-      if (!best[sp] || c.weight > best[sp].weight) {
-        best[sp] = { species: sp, weight: c.weight, length: c.length || 0, time: c.time || 0, loc: FD_APP.metrics.point(loc[c.tripId],c.time)||loc[c.tripId].location||'', src: 'diary', id: c.id,
+if(D17.better(c,best[sp])){
+        best[sp] = { species: sp, weight: D17.mass(c), length: c.length || 0, time: c.time || 0, loc: FD_APP.metrics.point(loc[c.tripId],c.time)||'', src: 'diary', id: c.id,
           lure: [T(c.lureType || ''), T(c.color || '')].filter(Boolean).join(' · '), photo: c.photos && c.photos[0] ? (c.photos[0].thumb || c.photos[0].full || '') : '', note: c.note || '' };
       }
     });
     manual.forEach(function (m) {
-      if (!best[m.species] || m.weight > best[m.species].weight) {
+m={...m,species:D17.species(m.species),weight:D17.mass(m)};if(m.species!=='Другое'&&D17.better(m,best[m.species])){
         best[m.species] = { species: m.species, weight: m.weight, length: m.length || 0, time: m.time || 0, loc: m.place || '', src: 'manual', id: m.id,
           lure: '', photo: m.photo || '', note: m.note || '' };
       }
@@ -6367,7 +6687,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
 
   function cardHtml(r,carp=false) {
     var n = !carp&&model.news[r.species], metas = [];
-    if (r.length) metas.push('<span>' + glyph('rod') + r.length + ' ' + T('см') + '</span>');
+    if (r.length) metas.push('<span>' + glyph('rod') + esc(r.length) + ' ' + T('см') + '</span>');
     if (r.time) metas.push('<span>' + fmtDate(r.time) + '</span>');
     if (r.loc) metas.push('<span>' + esc(r.loc) + '</span>');
     if (r.lure) metas.push('<span>' + glyph('hook') + esc(r.lure) + '</span>');
@@ -6376,7 +6696,7 @@ if(s.period==='range')html+=comparison(bounds,filters,now)
     if(carp)metas.push('<span>'+esc(r.src==='manual'?T('Изменить'):T('Сессия'))+'</span>');return '<div class="sk-card" role="button" '+(carp?r.attrs:'')+' data-sk="' + esc(r.id) + '" data-src="' + r.src + '">' +
       '<div class="sk-stage"><span class="sk-ribbon">' + glyph('trophy') + T('Рекорд') + '</span>' +
       (n ? '<span class="sk-new">' + (n.delta ? T('НОВЫЙ +') + fmtW(n.delta) + ' ' + T('кг') : T('НОВЫЙ ВИД')) + '</span>' : '') +
-      (r.photo ? '<img src="' + r.photo + '" alt="">' : carp?ART.carp(r.species):fishSvg(r.species)) + '</div>' +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="">' : carp?ART.carp(r.species):fishSvg(r.species)) + '</div>' +
       '<div class="sk-plaque"><div><div class="sk-name">' + esc(speciesLabel(r.species)) + '</div></div><div class="sk-w">' + fmtW(r.weight) + '<small>' + T('кг') + '</small></div></div>' +
       '<div class="sk-meta">' + metas.join('') + '</div>'+(carp?r.send:sendBtn9(r.src,r.id))+'</div>';
   }
@@ -6384,12 +6704,15 @@ D17.card=cardHtml;D17.glyph=glyph
   function render() {
     var box = $('sk-box');
     $('sk-add-btn').classList.toggle('first-record', !model.list.length);
-    if (!model.list.length) { box.innerHTML = '<div class="footnote">'+T('Взвесьте рыбу при записи улова — самая тяжёлая каждого вида попадёт сюда автоматически.')+'</div>'; return; }
+const ids=new Set(model.list.filter(r=>r.src==='manual').map(r=>r.id))
+const history=(D17.manual||[]).filter(r=>!ids.has(r.id))
+const extra=history.length?'<details class="more17"><summary>'+T('Рекорды из прошлого')+' · '+history.length+'</summary>'+history.map(r=>'<button type="button" class="sk-card" data-src="manual" data-sk="'+esc(r.id)+'">'+esc(speciesLabel(r.species))+' · '+fmtW(D17.mass(r))+' '+T('кг')+' · '+(r.time?fmtDate(r.time):'—')+' · '+T('Изменить')+'</button>').join('')+'</details>':'';
+    if (!model.list.length) { box.innerHTML = '<div class="footnote">'+T('Взвесьте рыбу при записи улова — самая тяжёлая каждого вида попадёт сюда автоматически.')+'</div>'+extra; return; }
     var top = model.list[0];
     var html = '<div class="sk-sum"><div><b>' + model.list.length + '</b><span>' + I18N.plural(model.list.length, I18N.forms.species) + '</span></div>' +
       '<div><b>' + (top ? fmtW(top.weight) : '—') + '</b><span>' + T('лучший, кг') + '</span></div></div>' +
       '<div class="sk-grid">' + model.list.map(r=>cardHtml(r)).join('') + '</div>';
-    box.innerHTML = html;
+    box.innerHTML = html+extra;
   }
   function refresh() {
     return Promise.all([readDiary(), manualAll()]).then(function (r) {
@@ -6466,12 +6789,13 @@ var formCarp=false;
     $('sk-species-other').classList.toggle('hidden', !(isOther || form.other));
   }
   function renderPhoto() {
-    $('sk-photo-prev').innerHTML = form.photo ? '<div class="thumb-box" style="width:110px;height:110px;"><img src="' + form.photo + '" alt=""><button type="button" class="thumb-del" id="sk-photo-del" aria-label="' + T('Убрать фото') + '">' +
+    $('sk-photo-prev').innerHTML = form.photo ? '<div class="thumb-box" style="width:110px;height:110px;"><img src="' + esc(form.photo) + '" alt=""><button type="button" class="thumb-del" id="sk-photo-del" aria-label="' + T('Убрать фото') + '">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '';
     if ($('sk-photo-del')) $('sk-photo-del').onclick = function () { form.photo = ''; renderPhoto(); };
   }
   function openModal(ex,carp=false) { formCarp=carp;
-    form = { id: ex ? ex.id : null, species: ex ? ex.species : '', photo: ex ? (ex.photo || '') : '', other: false };
+    form = { prior:ex, id: ex ? ex.id : null, species: ex ? ex.species : '', photo: ex ? (ex.photo || '') : '', other: false };
+    $('sk-photo-btn').disabled=false;$('sk-save').disabled=false;
     $('sk-title').textContent = ex ? T('Трофей') : T('Новый трофей');
     $('sk-del').style.visibility = ex ? 'visible' : 'hidden';
     $('sk-weight').value = ex ? String(ex.weight||'') : '';
@@ -6508,17 +6832,29 @@ var formCarp=false;
     var f = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    const owner=form;
+    owner.busy=true;$('sk-save').disabled=$('sk-photo-btn').disabled=true;
+    function settled(){
+      URL.revokeObjectURL(url);
+      owner.busy=false;
+      if(form===owner)$('sk-save').disabled=$('sk-photo-btn').disabled=false;
+    }
     var url = URL.createObjectURL(f), img = new Image();
     img.onload = function () {
+      try{if(form!==owner)return;
       var k = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      form.photo = c.toDataURL('image/jpeg', 0.82); URL.revokeObjectURL(url); renderPhoto();
+      const encoded=c.toDataURL('image/jpeg',0.82);
+      if(!encoded.startsWith('data:image/'))throw Error();
+      owner.photo=encoded;renderPhoto();
+      }catch{showMsg(T('Не удалось обработать фото'),{icon:'warning'})}finally{settled()}
     };
-    img.onerror = function () { URL.revokeObjectURL(url); showMsg(T('Не удалось обработать фото'), { icon: 'warning' }); };
+    img.onerror=()=>{settled();if(form===owner)showMsg(T('Не удалось обработать фото'),{icon:'warning'})};
     img.src = url;
   };
   $('sk-save').onclick = function () {
+    if(form.busy)return;
     var sp = form.species || $('sk-species-other').value.trim(), w = pn($('sk-weight').value);
     if (!sp) { $('sk-species').scrollIntoView({ block: 'center' }); haptic(30); showMsg(T('Выберите вид рыбы'), { icon: 'warning' }); return; }
     var wRaw = Number(String($('sk-weight').value || '').trim().split(',').join('.'));
@@ -6527,31 +6863,33 @@ var formCarp=false;
       showMsg(T('Вес — число от 0 до 150 кг, например 2,5'), { icon: 'warning' }); return;
     }
     var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('sk-date').value), ts = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3], 12).getTime() : Date.now();
-    var prevBest = model.list.filter(function (r) { return r.species === sp; })[0];
+    var prevBest = model.list.filter(function (r) { return r.species === D17.species(sp); })[0];
 const pb17=formCarp?D17.record({species:sp,weight:w},[...Carp.past,...Carp.sessions.flatMap(s=>Carp.analyse(s).fish)]):D17.record({species:sp,weight:w},model.list)
-    if(formCarp&&(!dm||ts>new Date().setHours(23,59,59,999)))return showMsg(T("Проверьте дату"));const savingCarp=formCarp;if(this.disabled)return;this.disabled=true;manualPut({ ...(formCarp?{mode:"carp"}:{}), id: form.id || ('m-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), species: sp, weight: w, length: pn($('sk-length').value),
-      time: ts, place: $('sk-place').value.trim(), photo: form.photo, note: $('sk-note').value.trim() }).then(function () {
+    if(!dm||new Date(ts).getFullYear()!==+dm[1]||new Date(ts).getMonth()+1!==+dm[2]||new Date(ts).getDate()!==+dm[3]||ts>new Date().setHours(23,59,59,999))return showMsg(T("Проверьте дату"));const savingCarp=formCarp;if(this.disabled)return;this.disabled=true;const owner=form;writeManual({ ...(formCarp?{mode:"carp"}:{}), id: form.id || ('m-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), species: sp, weight: w, length: pn($('sk-length').value),
+      time: ts, place: $('sk-place').value.trim(), photo: form.photo, note: $('sk-note').value.trim() },owner.prior).then(function () {
+      if(owner!==form)return refresh();
       closeModal(); haptic([20, 40, 20]);
 if(pb17)D17.party()
       return refresh();
     }).then(function () {if(savingCarp)return showMsg(T("Трофей сохранён"));
-      var cur = model.list.filter(function (r) { return r.species === sp; })[0];
+      var cur = model.list.filter(function (r) { return r.species === D17.species(sp); })[0];
       if (cur && cur.src === 'diary' && prevBest && cur.weight > w) showMsg(T('Сохранено. В дневнике рекорд выше:') + ' ' + fmtW(cur.weight) + ' ' + T('кг'));
       else showMsg(!prevBest ? T('Новый вид в альбоме:') + ' ' + speciesLabel(sp) : (cur && cur.weight > prevBest.weight ? T('Рекорд обновлён:') + ' ' + speciesLabel(sp) + ' ' + fmtW(cur.weight) + ' ' + T('кг') : T('Сохранено')));
-    })['catch'](function () { showMsg(T('Не удалось сохранить трофей'), { icon: 'warning' }); }).finally(()=>{$("sk-save").disabled=false});
+    })['catch'](function () { showMsg(T('Не удалось сохранить трофей'), { icon: 'warning' }); }).finally(()=>{if(form===owner)$("sk-save").disabled=false});
   };
   $('sk-del').onclick = function () {
     if (!form.id || !app()) return;
-    var id = form.id;
-    app().confirmSheet(T('Удалить этот трофей?'), T('Удалить'), function () {
-      manualAll().then(function (all) {
-        var saved = all.filter(function (m) { return m.id === id; })[0];
-        return manualDel(id).then(function () { closeModal(); return refresh(); }).then(function () {
-          showMsg(T('Трофей удалён'), { icon: 'trash', actions: saved ? [{ label: T('Отменить'), fn: function () {
-            manualPut(saved).then(refresh).then(function () { showMsg(T('Трофей восстановлен'), { icon: 'undo' }); });
-          } }] : [] });
-        });
-      });
+    const owner=form,saved=owner.prior;
+    const stale=()=>showMsg(D17.L('Трофей изменился. Откройте его заново.','Trophy changed. Reopen it.','Трофей змінився. Відкрийте знову.'),{icon:'warning'});
+    app().confirmSheet(T('Удалить этот трофей?'),T('Удалить'),async()=>{
+      try{
+        await writeManual(null,saved);
+        if(form===owner)closeModal();
+        await refresh();
+        showMsg(T('Трофей удалён'),{icon:'trash',actions:[{label:T('Отменить'),fn:()=>{
+          writeManual(saved,null).then(refresh).then(()=>showMsg(T('Трофей восстановлен'))).catch(stale);
+        }}]});
+      }catch{stale()}
     });
   };
   function showMsg(msg, opts) { if (app()) app().toast(msg, opts || { icon: 'trophy' }); }
@@ -6562,7 +6900,7 @@ if(pb17)D17.party()
     haptic(6);
     if (c.getAttribute('data-src') === 'manual') {
       manualAll().then(function (all) {
-        var ex = all.filter(function (m) { return m.id === c.getAttribute('data-sk'); })[0];
+        var ex = all.filter(function (m) { return String(m.id) === c.getAttribute('data-sk'); })[0];
         if (ex) openModal(ex);
       });
     } else showMsg(T('Рекорд из дневника. Изменить можно в самой рыбалке.'), { icon: 'info' });
@@ -7479,7 +7817,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
   function wxUrl(lat, lon, pastDays) {
     var h = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
     return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
-      '&current=' + h + '&hourly=' + h + '&daily=sunrise,sunset&past_days=' + pastDays + '&forecast_days=2' +
+      '&hourly=' + h + '&daily=sunrise,sunset&past_days=' + pastDays + '&forecast_days=2' +
       '&timezone=auto&timeformat=unixtime&wind_speed_unit=ms';
   }
   function fetchJson(url) {
@@ -7491,68 +7829,72 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
   }
   /* Снимок погоды на момент ts из ответа Open-Meteo */
   function snap(j, ts, lat, lon) {
-    var H = j.hourly || {}, tm = H.time || [], i, best = 0, bd = Infinity, now = Date.now();
-    for (i = 0; i < tm.length; i++) { var d = Math.abs(tm[i] * 1000 - ts); if (d < bd) { bd = d; best = i; } }
-    var useCur = j.current && Math.abs(ts - now) < 90 * 60000, C = useCur ? j.current : null;
+    const H=j.hourly||{},tm=H.time||[],now=Date.now();
+    let i,best=-1;
+    for(i=0;i<tm.length;i++)if(tm[i]*1000<=ts)best=i;
+    if(best<0||ts-tm[best]*1000>=3600000)throw Error(T('Нет данных о погоде'));
     function hv(k, idx) { return H[k] && H[k][idx] != null ? H[k][idx] : null; }
-    function v(k) { return C && C[k] != null ? C[k] : hv(k, best); }
-    var p = v('pressure_msl'), p3 = hv('pressure_msl', Math.max(0, best - 3));
+    const v=k=>hv(k,best),p=v('pressure_msl'),p3=hv('pressure_msl',tm.indexOf(tm[best]-10800));
     var series = [];
     for (i = Math.max(0, best - 24); H.pressure_msl && i <= Math.min(tm.length - 1, best + 24); i++) if (H.pressure_msl[i] != null) series.push([tm[i] * 1000, Math.round(H.pressure_msl[i] * 10) / 10]);
     var D = j.daily || {}, sr = null, ss = null;
-    for (i = 0; D.time && i < D.time.length; i++) if (ts / 1000 >= D.time[i] && ts / 1000 < D.time[i] + 86400) { sr = D.sunrise[i] * 1000; ss = D.sunset[i] * 1000; }
+    for (i = 0; D.time && i < D.time.length; i++) if (ts / 1000 >= D.time[i] && ts / 1000 < (D.time[i+1]??D.time[i]+86400)) { sr = D.sunrise[i] * 1000; ss = D.sunset[i] * 1000; }
     var m = moon(ts);
     return {
-      at: ts, fetchedAt: now, lat: lat, lon: lon, src: 'open-meteo',
-      pressure: p, d3: p != null && p3 != null && best >= 3 ? Math.round((p - p3) * 10) / 10 : null,
+      at: tm[best]*1000, requestedAt:ts,zone39:j.timezone, fetchedAt: now, lat: lat, lon: lon, src: 'open-meteo',
+      pressure: p, d3: p != null && p3 != null ? Math.round((p - p3) * 10) / 10 : null,
       temp: v('temperature_2m'), feels: v('apparent_temperature'), hum: v('relative_humidity_2m'),
       wind: v('wind_speed_10m'), gust: v('wind_gusts_10m'), dir: v('wind_direction_10m'),
       cloud: v('cloud_cover'), precip: v('precipitation'), code: v('weather_code'),
       sunrise: sr, sunset: ss, moon: m.name, moonIll: m.ill, series: series
     };
   }
-  function cacheKey(lat, lon) { return 'fd_wx_' + lat.toFixed(1) + '_' + lon.toFixed(1); }
+  function cacheKey(lat, lon) { return 'fd_wx_' + lat.toFixed(3) + '_' + lon.toFixed(3); }
   function wxNow(lat, lon, force) {
     var k = cacheKey(lat, lon), c = null;
     try { c = JSON.parse(lsGet(k) || 'null'); } catch (e) {}
-    if (!force && c && Date.now() - c.t < WX_TTL) return Promise.resolve(c.w);
+    if (!force && c?.w && Date.now()>=c.t && Date.now() - c.t < WX_TTL) return Promise.resolve(c.w);
     return fetchJson(wxUrl(lat, lon, 1)).then(function (j) {
       var w = snap(j, Date.now(), lat, lon); lsSet(k, JSON.stringify({ t: Date.now(), w: w })); return w;
     }, function (e) {
-      if (c) { var w = c.w; w.stale = true; return w; } /* офлайн: последний известный прогноз */
+if(c?.w&&Date.now()>=c.t&&Date.now()-c.t<3600000)return {...c.w,stale:true};
       throw e;
     });
   }
   function wxAt(lat, lon, ts) {
     var days = Math.ceil((Date.now() - ts) / DAY) + 1;
     if (days > 92) return Promise.reject(new Error(T('Погода доступна только для рыбалок за последние 3 месяца')));
-    if (days <= 1 && Date.now() - ts < 90 * 60000) return wxNow(lat, lon, true);
+
     return fetchJson(wxUrl(lat, lon, Math.max(1, days))).then(function (j) { return snap(j, ts, lat, lon); });
   }
 
   /* ---------- Координаты рыбалки ---------- */
-  function tripCoords(trip) {
-    if (!trip) return null;
-    if (trip.lat != null && trip.lon != null) return { lat: trip.lat, lon: trip.lon };
-    var p = trip.placeId && app.findPlace(trip.placeId);
-    if (p && p.lat != null) return { lat: p.lat, lon: p.lon };
-    if (trip.weather && trip.weather.lat != null) return { lat: trip.weather.lat, lon: trip.weather.lon };
-    var cs = app.state.byTrip[trip.id] || [];
-    for (var i = 0; i < cs.length; i++) if (cs[i].lat != null) return { lat: cs[i].lat, lon: cs[i].lon };
-    return null;
-  }
+function tripCoords(trip,live=false){
+ if(!trip)return null
+ const part=live?trip.legs38?.at(-1):trip.legs38?.[0]
+ const point=part||trip
+ if(point.lat!=null&&point.lon!=null)return {lat:point.lat,lon:point.lon}
+ const place=point.placeId&&app.findPlace(point.placeId)
+ return place?.lat!=null&&place.lon!=null?{lat:place.lat,lon:place.lon}:null
+}
+function sameStart(t,trip,c){
+ return t&&t.startTime===trip.startTime&&t.placeId===trip.placeId&&JSON.stringify(tripCoords(t))===JSON.stringify(c)
+}
+function wxTime(ts,w,day=false){
+ const opt={hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(day?{day:'2-digit',month:'2-digit',year:'numeric'}:{})}
+ try{return new Date(ts).toLocaleString(undefined,{...opt,timeZone:w.zone39})}catch{return app.formatTime(ts)}
+}
+
   var pending = {};
   function loadTripWeather(tripId, silent) {
     var trip = app.findTrip(tripId); if (!trip || pending[tripId]) return Promise.resolve();
     var c = tripCoords(trip), live = trip.status === 'active';
     pending[tripId] = true; rerender(trip);
-    var cp = c ? Promise.resolve(c) : (live ? app.getGPS() : Promise.reject(new Error(T('У водоёма нет точки на карте'))));
+    var cp = c ? Promise.resolve(c) : (live && Date.now()-trip.startTime<120000&&!trip.legs38?.length ? app.getGPS() : Promise.reject(new Error(T('У водоёма нет точки на карте'))));
     return cp.then(function (pos) { return wxAt(pos.lat, pos.lon, trip.startTime); }).then(function (w) {
-      var t = app.findTrip(tripId); if (!t || t.startTime !== trip.startTime || t.placeId !== trip.placeId ||
-        t.lat !== trip.lat || t.lon !== trip.lon) { delete pending[tripId]; rerender(t); return; }
+var t=app.findTrip(tripId);if(!sameStart(t,trip,c)){delete pending[tripId];if(t)rerender(t);return}
       return app.patchStored('trips', tripId, function (row) {
-        if (row.startTime !== trip.startTime || row.placeId !== trip.placeId ||
-            row.lat !== trip.lat || row.lon !== trip.lon) return false;
+if(!sameStart(row,trip,c))return false;
         row.weather = w; return true;
       }).then(app.reloadAllData).then(function () {
         delete pending[tripId]; rerender(app.findTrip(tripId));
@@ -7603,7 +7945,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       html = head + '<div class="wx-card" id="wx-d-card">' + tilesHtml(w) + '<div class="wx-foot"><span>' + esc(wcode(w.code).t) + '</span>' + trendHtml(w) + '</div></div>';
     } else if (pending[trip.id]) {
       html = head + '<div class="wx-card"><div class="wx-foot" style="margin:0;justify-content:center;">' + T('Загружаю погоду…') + '</div></div>';
-    } else if ((c || live) && Date.now() - trip.startTime < 92 * DAY) {
+    } else if (c && Date.now() - trip.startTime <= 91 * DAY) {
       html = head + '<button type="button" class="btn btn-secondary btn-lg w100" id="wx-d-load" style="margin-bottom:12px;">' + gl('refresh') + T('Загрузить погоду на начало') + '</button>';
     } else if (onMap) html = head;
     var slot = el.querySelector('.wx-detail-slot');
@@ -7643,21 +7985,20 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
     app.openModal('wx-modal');
   }
   function loadSheet(force) {
-    var request = ++weatherRequest, o = cur, c = o.trip ? tripCoords(o.trip) : { lat: o.lat, lon: o.lon };
+    var request = ++weatherRequest, o = cur, c = o.trip ? tripCoords(o.trip,true) : { lat: o.lat, lon: o.lon };
     if (!c) { $('wx-body').innerHTML = '<div class="empty">' + T('Нет координат для прогноза') + '</div>'; return; }
     if (!$('wx-body').innerHTML) $('wx-body').innerHTML = '<div class="empty">' + T('Загружаю…') + '</div>';
     wxNow(c.lat, c.lon, force).then(function (w) {
       if (cur !== o || request !== weatherRequest) return;
-      renderSheet(w, o.trip ? (o.trip.location || '') : (o.label || ''), o.trip && o.trip.weather);
+      renderSheet(w, o.trip ? (o.trip.legs38?.at(-1)?.location ?? o.trip.location ?? '') : (o.label || ''), o.trip && o.trip.weather);
     }, function () {
       if (cur !== o || request !== weatherRequest) return;
-      if (o.trip && o.trip.weather) renderSheet(o.trip.weather, o.trip.location || '');
-      else $('wx-body').innerHTML = '<div class="empty"><div class="empty-t">' + T('Нет сети') + '</div><div>' + T('Прогноз загрузится, когда появится интернет') + '</div></div>';
+      $('wx-body').innerHTML = '<div class="empty"><div class="empty-t">' + T('Нет сети') + '</div><div>' + T('Прогноз загрузится, когда появится интернет') + '</div></div>';
     });
   }
   $('wx-refresh').onclick = function () { if (cur) loadSheet(true); };
 
-  function chartSvg(series, markTs, startTs) {
+  function chartSvg(series, markTs, startTs,w) {
     if (!series || series.length < 2) return '';
     var W = 340, H = 140, L = 34, R = 18, TP = 10, B = 22;
     var vals = series.map(function (p) { return pConv(p[1]); });
@@ -7672,7 +8013,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
     var grid = '', i;
     for (i = 0; i <= 2; i++) { var v = mn + (mx - mn) * i / 2, y = Y(v); grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="var(--sep)"/><text x="' + (L - 5) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="var(--text-2)">' + Math.round(v) + '</text>'; }
     var ticks = '';
-    for (i = 0; i < series.length; i += 6) ticks += '<text x="' + X(series[i][0]) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--text-2)">' + app.formatTime(series[i][0]) + '</text>';
+    for (i = 0; i < series.length; i += 6) ticks += '<text x="' + X(series[i][0]) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--text-2)">' + wxTime(series[i][0],w) + '</text>';
     var mark = '';
     if (markTs >= t0 && markTs <= t1) mark += '<line x1="' + X(markTs) + '" x2="' + X(markTs) + '" y1="' + TP + '" y2="' + (H - B) + '" stroke="var(--chart-2)" stroke-dasharray="3 3"/><text x="' + X(markTs) + '" y="' + (TP - 1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="var(--chart-2)">' + T('сейчас') + '</text>';
     if (startTs && startTs >= t0 && startTs <= t1) mark += '<line x1="' + X(startTs) + '" x2="' + X(startTs) + '" y1="' + TP + '" y2="' + (H - B) + '" stroke="var(--lime)" stroke-dasharray="2 4"/><text x="' + X(startTs) + '" y="' + (TP - 1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="var(--lime)">' + T('старт') + '</text>';
@@ -7680,7 +8021,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       '<path d="' + area + '" fill="url(#wxg)"/><path d="' + d + '" fill="none" stroke="var(--chart)" stroke-width="2.5" stroke-linejoin="round"/>' + ticks + mark +
       '<g id="wx-cur" style="display:none"><line id="wx-cl" y1="' + TP + '" y2="' + (H - B) + '" stroke="var(--text)" stroke-width="1"/><circle id="wx-cc" r="4.5" fill="var(--chart)" stroke="var(--surface)" stroke-width="2"/></g></svg>';
   }
-  function bindScrub(series) {
+  function bindScrub(series,w) {
     var el = $('wx-svg'); if (!el) return;
     var W = 340, L = +el.getAttribute('data-l'), R = +el.getAttribute('data-r'), t0 = +el.getAttribute('data-t0'), t1 = +el.getAttribute('data-t1');
     var vals = series.map(function (p) { return pConv(p[1]); }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
@@ -7692,7 +8033,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       var px = L + (series[bi][0] - t0) / (t1 - t0) * (W - L - R), py = 10 + (1 - (vals[bi] - mn) / (mx - mn)) * (140 - 10 - 22);
       $('wx-cur').style.display = ''; $('wx-cl').setAttribute('x1', px); $('wx-cl').setAttribute('x2', px);
       $('wx-cc').setAttribute('cx', px); $('wx-cc').setAttribute('cy', py);
-      $('wx-ch-v').innerHTML = app.formatTime(series[bi][0]) + ' · <b>' + Math.round(vals[bi]) + ' ' + pUnitL() + '</b>';
+      $('wx-ch-v').innerHTML = wxTime(series[bi][0],w) + ' · <b>' + Math.round(vals[bi]) + ' ' + pUnitL() + '</b>';
     }
     function mv(e) { var p = e.touches ? e.touches[0] : e; show(p.clientX); }
     el.addEventListener('pointerdown', mv); el.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') mv(e); });
@@ -7713,13 +8054,13 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
   function renderSheet(w, label, startW) {
     if (!w) { $('wx-body').innerHTML = '<div class="empty">' + T('Нет данных о погоде') + '</div>'; return; }
     var wc = wcode(w.code), now = Date.now();
-    var sub = [label, (w.at && Math.abs(w.at - now) > 90 * 60000 ? app.formatDate(w.at) : (w.stale ? T('офлайн, прогноз от') + ' ' + app.formatTime(w.fetchedAt) : T('обновлено') + ' ' + app.formatTime(w.fetchedAt || now)))].filter(Boolean).join(' · ');
-    var markNow = Math.abs(w.at - now) < 90 * 60000 ? now : w.at;
+var sub=[label,w.stale?T('офлайн, прогноз от'):D17.L('Модель','Model','Модель'),wxTime(w.at,w,true),w.zone39||D17.L('время устройства','device time','час пристрою')].filter(Boolean).join(' · ');
+var markNow=w.at;
     var html = '<div class="muted" style="font-size:14px;font-weight:600;">' + esc(sub) + '</div>' +
       '<div class="wx-hero"><div><div class="wx-big num" id="wx-unit" title="' + T('Сменить единицы') + '">' + pFmt(w.pressure) + '<small>' + pUnitL() + '</small></div><div class="wx-trend">' + trendHtml(w) + '</div></div>' +
       '<div class="wx-hero-side">' + wIcon(wc.k) + '<div>' + esc(wc.t) + '</div></div></div>';
     if (w.series && w.series.length > 1) {
-      html += '<div class="wx-chart"><div class="wx-chart-h"><span>' + T('Давление ±24 ч') + '</span><span id="wx-ch-v">' + T('ведите пальцем') + '</span></div>' + chartSvg(w.series, markNow, startW && startW.at) + '</div>';
+      html += '<div class="wx-chart"><div class="wx-chart-h"><span>' + T('Давление ±24 ч') + '</span><span id="wx-ch-v">' + T('ведите пальцем') + '</span></div>' + chartSvg(w.series, markNow, startW && startW.at,w) + '</div>';
     }
     var wdir = w.dir != null ? '<svg class="wx-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(' + (w.dir + 180) + 'deg)">' + G.arrow + '</svg>' : '';
     html += '<div class="wx-grid">' +
@@ -7727,25 +8068,26 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       '<div><div class="l">' + T('Ветер') + '</div><div class="v">' + (w.wind != null ? Math.round(w.wind) + ' <small style="font-size:13px;color:var(--text-2)">' + T('м/с') + '</small>' : '—') + wdir + '</div><div class="s">' + dirName(w.dir) + (w.gust != null ? ' · ' + T('порывы') + ' ' + Math.round(w.gust) : '') + '</div></div>' +
       '<div><div class="l">' + T('Облачность') + '</div><div class="v">' + (w.cloud != null ? Math.round(w.cloud) + '%' : '—') + '</div><div class="s">' + (w.precip ? T('осадки') + ' ' + w.precip + ' ' + T('мм') : T('без осадков')) + '</div></div>' +
       '<div><div class="l">' + T('Влажность') + '</div><div class="v">' + (w.hum != null ? Math.round(w.hum) + '%' : '—') + '</div><div class="s"></div></div>' +
-      '<div><div class="l">' + T('Солнце') + '</div><div class="v" style="font-size:18px;">' + (w.sunrise ? app.formatTime(w.sunrise) + ' – ' + app.formatTime(w.sunset) : '—') + '</div><div class="s">' + T('восход – закат') + '</div></div>' +
+      '<div><div class="l">' + T('Солнце') + '</div><div class="v" style="font-size:18px;">' + (w.sunrise ? wxTime(w.sunrise,w) + ' – ' + wxTime(w.sunset,w) : '—') + '</div><div class="s">' + T('восход – закат') + '</div></div>' +
       '<div><div class="l">' + T('Луна') + '</div><div class="v">' + (w.moonIll != null ? w.moonIll + '%' : '—') + '</div><div class="s">' + esc(w.moon || '') + '</div></div></div>';
     if (startW && startW.pressure != null && w !== startW) html += '<div class="wx-mine" style="font-size:14px;font-weight:700;">' + T('На старте рыбалки:') + ' ' + shortLine(startW) + '</div>';
     html += mineHtml();
     html += '<div class="wx-src">' + T('Данные: Open-Meteo.com · тап по давлению — сменить мм / гПа') + '</div>';
     $('wx-body').innerHTML = html;
     $('wx-unit').onclick = function () { lsSet(PU_KEY, pUnit() === 'mm' ? 'hpa' : 'mm'); app.haptic(8); renderSheet(w, label, startW); rerender(app.findTrip(app.state.liveTripId)); rerender(app.findTrip(app.state.selectedTripId)); MAP.refreshWx(false); };
-    if (w.series) bindScrub(w.series);
+    if (w.series) bindScrub(w.series,w);
   }
 
   /* ---------- Хуки дневника ---------- */
   function catchAdded(id) {
+if(lsGet('fdGPS39')==='off')return;
     var c0 = app.findCatch(id), t0 = c0 && app.findTrip(c0.tripId);
-    if (!c0 || c0.lat!=null || !t0 || t0.status !== 'active' || Math.abs(Date.now() - (c0.time || 0)) > 30 * 60000) return;
-    app.getGPS().then(function (pos) {
+    if (!c0 || !c0.time || c0.lat!=null || !t0 || t0.status !== 'active' || Math.abs(Date.now() - (c0.time || 0)) > 2 * 60000) return;
+    app.getGPS(true).then(function (pos) {
       var c = app.findCatch(id); if (!c || c.lat != null) return;
       return app.patchStored('catches', id, function (row) {
-        if (row.lat != null || row.tripId !== c0.tripId) return false;
-        row.lat = pos.lat; row.lon = pos.lon; return true;
+        if (lsGet("fdGPS39")==="off"||row.time!==c0.time||row.lat != null || row.tripId !== c0.tripId) return false;
+        row.gpsTime39=pos.gpsTime39;row.geoSource39="GPS";row.accuracy39=pos.accuracy39;row.lat = pos.lat; row.lon = pos.lon; return true;
       }).then(app.reloadAllData).then(function () { if (MAP.active) MAP.draw(); });
     })['catch'](function () {});
   }
@@ -7893,11 +8235,11 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
           MAP.focusIds = null; MAP.refreshWx(false);
         });
       })['catch'](function () {
-        $('mp-load').innerHTML = '<div><b style="color:var(--text);font-size:17px;">' + T('Карта не загрузилась') + '</b><br>' + T('Для первой загрузки карты нужен интернет. Потом она откроется и без сети.') + '</div><button type="button" class="btn btn-secondary" id="mp-retry">' + T('Повторить') + '</button>';
+        $('mp-load').innerHTML = '<div><b style="color:var(--text);font-size:17px;">' + T('Карта не загрузилась') + '</b><br>' + D17.L('Без сети доступны только сохранённые участки.','Offline coverage is limited to cached areas.','Без мережі доступні тільки збережені ділянки.') + '</div><button type="button" class="btn btn-secondary" id="mp-retry">' + T('Повторить') + '</button>';
         $('mp-retry').onclick = MAP.onShow;
       });
     },
-    onHide: function () { MAP.active = false; document.getElementById('app-shell').classList.remove('map-mode'); MAP.endPlace(); },
+    onHide: function () { MAP.active = false; MAP.route39=null;MAP.wxAt=null; document.getElementById('app-shell').classList.remove('map-mode'); MAP.endPlace(); },
     init: function () {
       if (MAP.map) return;
       var L = window.L;
@@ -7913,8 +8255,9 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
         });
         MAP.resizeObserver.observe($('mp-map'));
       }
-      MAP.layers.osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: 'anonymous', className: 'mp-osm', attribution: '© OpenStreetMap' });
+      MAP.layers.osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: 'anonymous', className: 'mp-osm', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' });
       MAP.layers.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, crossOrigin: 'anonymous', attribution: '© Esri, Maxar' });
+for(const layer of Object.values(MAP.layers))layer.on('tileerror',D17.tileError);
       MAP.layers[MAP.base].addTo(MAP.map);
       MAP.group = L.layerGroup().addTo(MAP.map);
       MAP.map.on('click', function () { if (!MAP.placing) MAP.closeCard(); });
@@ -7952,19 +8295,35 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       } else h = '<div class="mk-place' + sel + '">' + gl('waves') + '</div>';
       return L.divIcon({ className: 'mk', html: h, iconSize: null });
     },
+highlight39:function(next){
+ const prev=MAP.sel;MAP.sel=next
+ for(const x of [prev,next])if(x){
+ const hit=MAP.pins39?.get(JSON.stringify([x.t,x.id]))
+ if(hit)hit.m.setIcon(MAP.icon(hit.p))
+ }
+},
     draw: function () {
       if (!MAP.map) return;
       var L = window.L, pts = MAP.points();
       MAP.group.clearLayers();
+MAP.pins39=new Map();
       /* порядок: водоёмы снизу, улов, мои точки сверху */
       var ord = { place: 0, catch: 1, spot: 2 };
       pts.sort(function (a, b) { return ord[a.t] - ord[b.t]; }).forEach(function (p) {
         var m = L.marker([p.lat, p.lon], { icon: MAP.icon(p), zIndexOffset: ord[p.t] * 1000, keyboard: false });
         m.on('click', function (e) { L.DomEvent.stopPropagation(e); MAP.select(p.t, p.id); });
+MAP.pins39.set(JSON.stringify([p.t,p.id]),{p,m});
         MAP.group.addLayer(m);
       });
       if (MAP.me) MAP.group.addLayer(L.marker(MAP.me, { icon: L.divIcon({ className: 'mk', html: '<div class="mk-me"></div>', iconSize: null }), interactive: false, zIndexOffset: 5000 }));
-      var none = !pts.length, e = $('mp-empty');
+const route=MAP.route39&&app.findTrip(MAP.route39)
+ const stops=MAP.filter==='all'?route?.legs38?.filter(p=>p.lat!=null&&p.lon!=null):null
+ stops?.forEach((p,i)=>{
+ const dot=L.circleMarker([p.lat,p.lon],{color:'#fff',weight:2,fillColor:'#1474c4',fillOpacity:1,radius:8})
+ dot.bindTooltip(esc([i+1,p.location,p.spot].filter(Boolean).join(' · ')))
+ MAP.group.addLayer(dot)
+ })
+      var none = !pts.length&&!stops?.length, e = $('mp-empty');
       e.classList.toggle('hidden', !none);
       if (none) {
         var msg = MAP.filter === 'catch' ? T('Новая рыба ставится на карту сама — по GPS в момент записи.') :
@@ -7987,35 +8346,37 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       trip?.legs38?.forEach(p=>{if(p.lat!=null)pts.push({lat:p.lat,lon:p.lon})})
       var tc = tripCoords(trip); if (!pts.length && tc) pts.push(tc);
       if (!pts.length) return;
+MAP.route39=tripId;
       MAP.filter = 'all'; MAP.focusIds = pts;
       app.closeTripDetail(true);
       app.switchTab('map');
     },
     select: function (t, id) {
-      MAP.sel = { t: t, id: id }; MAP.draw();
+MAP.highlight39({t,id});
       var st = app.state, html = '', p, lat, lon;
       if (t === 'catch') {
         var c = app.findCatch(id); if (!c) return; lat = c.lat; lon = c.lon;
         var trip = app.findTrip(c.tripId);
         html = '<div class="mp-card-h">' + app.fishIcon(c.species) + '<div style="min-width:0"><div class="mp-card-t">' + esc(app.speciesName(c.species)) + (c.weight ? ' · ' + app.UI36.precise(c.weight) + ' ' + T('кг') : '') + '</div>' +
-          '<div class="mp-card-s">' + app.formatDate(c.time) + (trip && app.metrics.point(trip,c.time) ? ' · ' + esc(app.metrics.point(trip,c.time)) : '') + '</div></div><button type="button" class="mp-card-x" id="mp-x">' + gl('x') + '</button></div>' +
-          '<div class="mp-stats"><div><b>' + (c.length || '—') + '</b><span>' + T('см') + '</span></div><div><b>' + (trip && trip.weather ? pFmt(trip.weather.pressure) : '—') + '</b><span>' + pUnitL() + '</span></div><div><b>' + app.formatTime(c.time) + '</b><span>' + T('время') + '</span></div></div>' +
+          '<div class="mp-card-s">' + app.formatDate(c.time)+(Number.isFinite(c.accuracy39)?' · GPS ±'+Math.ceil(c.accuracy39)+' '+T('м'):'') + (trip && app.metrics.point(trip,c.time) ? ' · ' + esc(app.metrics.point(trip,c.time)) : '') + '</div></div><button type="button" class="mp-card-x" id="mp-x">' + gl('x') + '</button></div>' +
+          '<div class="mp-stats"><div><b>' + (c.length || '—') + '</b><span>' + T('см') + '</span></div><div><b>' + (trip && trip.weather ? pFmt(trip.weather.pressure) : '—') + '</b><span>' + pUnitL()+' · '+T('Условия на старте') + '</span></div><div><b>' + app.formatTime(c.time) + '</b><span>' + T('время') + '</span></div></div>' +
           (app.tackleTitle(c) ? '<div class="mp-card-s" style="margin-bottom:10px;">' + T('Приманка:') + ' <b style="color:var(--text)">' + esc(app.tackleTitle(c)) + '</b></div>' : '') +
           '<div class="mp-row"><button type="button" class="btn btn-secondary" id="mp-route">' + gl('route') + T('Маршрут') + '</button><button type="button" class="btn btn-lime" id="mp-open">' + T('Рыбалка') + '</button></div>';
       } else if (t === 'spot') {
         var s = null; spots.forEach(function (x) { if (x.id === id) s = x; }); if (!s) return; lat = s.lat; lon = s.lon;
         var near = (window.Carp?.enabled?[]:st.catches).filter(function (x) { return x.lat != null && dist(x.lat, x.lon, s.lat, s.lon) <= 60; });
-        var best = near.reduce(function (m, x) { return (x.weight || 0) > (m ? m.weight || 0 : 0) ? x : m; }, null);
+        var best = near.reduce(function (m, x) { return D17.better(x,m) ? x : m; }, null);
         var k = kind(s.kind);
         html = '<div class="mp-card-h"><div class="mp-card-ico" style="background:' + k.c + '">' + gl('star') + '</div><div style="min-width:0"><div class="mp-card-t">' + esc(s.name) + '</div>' +
           '<div class="mp-card-s">' + T(k.n) + ' · <span class="mp-stars">' + stars(s.rating || 0) + '</span></div></div><button type="button" class="mp-card-x" id="mp-x">' + gl('x') + '</button></div>' +
-          '<div class="mp-stats"><div><b>' + near.length + '</b><span>' + T('рыб рядом') + '</span></div><div><b>' + (best && best.weight ? app.fmt2(best.weight) : '—') + '</b><span>' + T('лучшая, кг') + '</span></div><div><b id="mp-dist">—</b><span>' + T('до точки') + '</span></div></div>' +
+          (near.some(x=>x.accuracy39==null||x.accuracy39+dist(x.lat,x.lon,s.lat,s.lon)>60)?'<div class="mp-card-s">'+D17.L('Часть координат приблизительна','Some positions are approximate','Частина координат приблизна')+'</div>':'')+
+          '<div class="mp-stats"><div><b>' + near.length + '</b><span>' + T('рыб рядом')+' ≈ 60 '+T('м') + '</span></div><div><b>' + (best && best.weight ? app.fmt2(best.weight) : '—') + '</b><span>' + T('лучшая, кг') + '</span></div><div><b id="mp-dist">—</b><span>' + T('до точки') + '</span></div></div>' +
           (s.note ? '<div class="mp-note">' + esc(s.note) + '</div>' : '') +
           '<div class="mp-row"><button type="button" class="btn btn-secondary" id="mp-route">' + gl('route') + T('Маршрут') + '</button><button type="button" class="btn btn-secondary" id="mp-wxh">' + T('Погода') + '</button><button type="button" class="btn btn-lime" id="mp-edit">' + T('Изменить') + '</button></div>';
       } else {
         p = app.findPlace(id); if (!p) return; lat = p.lat; lon = p.lon;
         var trips = st.trips.filter(function (x) { return app.metrics.legs(x).some(p=>p.placeId===id); }), fish = 0, bw = 0;
-        trips.forEach(function (x) { (st.byTrip[x.id] || []).forEach(function (c) { if((app.metrics.at(x,c.time)||x).placeId!==id)return;fish++; if ((c.weight || 0) > bw) bw = c.weight; }); });
+        trips.forEach(function (x) { (st.byTrip[x.id] || []).forEach(function (c) { if((x.legs38?app.metrics.at(x,c.time):x)?.placeId!==id)return;fish++; if (D17.mass(c)>bw)bw=D17.mass(c); }); });
         if(window.Carp?.enabled) {
           trips=Carp.sessions.filter(s=>s.place===p.name).map(s=>({...s,startTime:s.start}));
           fish=0;bw=0;trips.forEach(s=>Carp.analyse(s).fish.forEach(e=>{fish++;bw=Math.max(bw,e.weight)}));
@@ -8037,7 +8398,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
       if ($('mp-dist')) gpsSilent().then(function (pos) { if ($('mp-dist')) $('mp-dist').textContent = fmtDist(dist(pos.lat, pos.lon, lat, lon)); })['catch'](function () {});
       if (MAP.map && !MAP.map.getBounds().pad(-0.15).contains([lat, lon])) MAP.map.panTo([lat, lon]);
     },
-    closeCard: function () { $('mp-card').classList.remove('on'); $('mp-bottom').style.visibility = ''; if (MAP.sel) { MAP.sel = null; MAP.draw(); } },
+    closeCard: function () { $('mp-card').classList.remove('on'); $('mp-bottom').style.visibility = ''; if (MAP.sel) { MAP.highlight39(null); } },
     addAt: function (lat, lon) { if ($('spot-modal').classList.contains('shown')) return; MAP.endPlace(); openSpot(null, +lat.toFixed(5), +lon.toFixed(5)); },
     startPlace: function () {
       MAP.placing = true; MAP.closeCard();
@@ -8059,16 +8420,16 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
     },
     refreshWx: function (force, onMove) {
       if (!MAP.map) return;
-      var c = MAP.me ? { lat: MAP.me[0], lon: MAP.me[1] } : null;
-      if (!c) { var ce = MAP.map.getCenter(); c = { lat: ce.lat, lon: ce.lng }; }
-      if (onMove && MAP.wxAt && dist(MAP.wxAt.lat, MAP.wxAt.lon, c.lat, c.lon) < 15000) return;
-      MAP.wxAt = c;
+const ce=MAP.map.getCenter(),c={lat:ce.lat,lon:ce.lng}
+ if(onMove&&MAP.wxAt&&cacheKey(c.lat,c.lon)===cacheKey(MAP.wxAt.lat,MAP.wxAt.lon))return
+ MAP.wxAt=c;MAP.wx=null;$('mp-wx-p').textContent='—';$('mp-wx-s').textContent=T('Загружаю…')
       wxNow(c.lat, c.lon, force).then(function (w) {
+if(MAP.wxAt!==c)return;
         MAP.wx = w;
         $('mp-wx').querySelector('svg').outerHTML = wIcon(wcode(w.code).k);
         $('mp-wx-p').innerHTML = pFmt(w.pressure) + '<small>' + pUnitL() + '</small> ' + arrowOnly(w);
-        $('mp-wx-s').textContent = [(w.temp != null ? Math.round(w.temp) + '°' : ''), (w.wind != null ? dirName(w.dir) + ' ' + Math.round(w.wind) + ' ' + T('м/с') : ''), (w.stale ? T('офлайн') : wcode(w.code).t)].filter(Boolean).join(' · ');
-      }, function () { $('mp-wx-p').textContent = '—'; $('mp-wx-s').textContent = T('Нет сети — погода недоступна'); });
+        $('mp-wx-s').textContent = [T("Центр карты"),(w.temp != null ? Math.round(w.temp) + '°' : ''), (w.wind != null ? dirName(w.dir) + ' ' + Math.round(w.wind) + ' ' + T('м/с') : ''), (w.stale ? T('офлайн')+' '+wxTime(w.at,w) : wcode(w.code).t)].filter(Boolean).join(' · ');
+      }, function () {if(MAP.wxAt!==c)return; $('mp-wx-p').textContent = '—'; $('mp-wx-s').textContent = T('Нет сети — погода недоступна'); });
     }
   };
   MAP.load38=loadLeaflet;
@@ -8095,7 +8456,7 @@ var DIRS=({en:['N','NE','E','SE','S','SW','W','NW'],uk:['Пн','ПнСх','Сх'
     if (!MAP.wxAt) return;
     var near = null, nd = 3000;
     app.state.places.forEach(function (p) { if (p.lat != null) { var d = dist(p.lat, p.lon, MAP.wxAt.lat, MAP.wxAt.lon); if (d < nd) { nd = d; near = p; } } });
-    openSheet({ lat: MAP.wxAt.lat, lon: MAP.wxAt.lon, label: near ? near.name : (MAP.me ? T('Моё место') : T('Центр карты')) });
+    openSheet({ lat: MAP.wxAt.lat, lon: MAP.wxAt.lon, label: near ? near.name : T('Центр карты') });
   };
   loadSpots();
 })();
@@ -8408,8 +8769,9 @@ function summary(list){
  }
  const n=m.fish.length;
  m.real=m.bites.length?n/m.bites.length:null;
- m.perHour=m.effort?n*HOUR/m.effort:null;
- m.perDay=m.ms?m.timedFish*24*HOUR/m.ms:null;
+ m.rodFish=m.spans.reduce((n,x)=>n+(x.ms>0?x.fish:0),0)
+ m.perHour=m.effort>=HOUR?m.rodFish*HOUR/m.effort:null;
+ m.perDay=m.ms>=HOUR?m.timedFish*24*HOUR/m.ms:null;
  m.wait=m.waits.length?m.waits.reduce((v,x)=>v+x,0)/m.waits.length:null;
  m.kg=m.feeds.reduce((v,x)=>v+x.kg,0);
  m.weights=totals(m.fish);
@@ -8434,7 +8796,7 @@ function breakdown(spans,by){
    key=r[by]||'';title=key?num(+key)+(' ' + T("м") + ''):('' + T("Не указано") + '');
   }
   const row=groups.get(key)||{key,title,n:0,b:0,ms:0,casts:0,sessions:new Set()};
-  row.n+=x.fish;row.b+=x.bites;row.ms+=x.ms;row.casts++;row.sessions.add(x.session);groups.set(key,row);
+  row.rodFish=(row.rodFish||0)+(x.ms>0?x.fish:0);row.n+=x.fish;row.b+=x.bites;row.ms+=x.ms;row.casts++;row.sessions.add(x.session);groups.set(key,row);
  }
  return [...groups.values()].sort((a,b)=>b.n-a.n||b.ms-a.ms);
 }
@@ -8480,14 +8842,14 @@ function ranking(spans,by,title){
  const high=Math.max(1,rows[0].n);
  return '<details class="card cp-rank" '+(['gear','bait','position'].includes(by)?'open':'')+'><summary>'+title+'</summary>'+
  rows.map(r=>'<div class="cp-result"><b>'+esc(r.title.replace(/Удилище (\d+)/g,rod9))+('</b><p class="mut">' + T("Забросы") + ' ')+r.casts+(' ' + T("· Поклёвки") + ' ')+r.b+(' ' + T("· Улов") + ' ')+r.n+
-  '</p><p class="status">'+duration(r.ms)+(' ' + T("в воде") + '')+(r.ms>=HOUR?' · '+num(r.n*HOUR/r.ms)+(' ' + D17.L('рыб на удилище-час','fish per rod-hour','риб на вудилище-годину') + ''):(' '+ D17.L('· менее часа','· under an hour','· менше години') + ''))+'</p>'+
+  '</p><p class="status">'+duration(r.ms)+(' ' + T("в воде") + '')+(r.ms>=HOUR?' · '+num(r.rodFish*HOUR/r.ms)+(' ' + D17.L('рыб на удилище-час','fish per rod-hour','риб на вудилище-годину') + ''):(' '+ D17.L('· менее часа','· under an hour','· менше години') + ''))+'</p>'+
   '<div class="line"><i style="width:'+100*r.n/high+'%"></i></div>'+UI36.rodRate(r)+'</div>').join('')+'</details>';
 }
 function report(list,m=summary(list),single=true){
  const {fish,bites,spans,weights:w,waits}=m;
- const night=fish.filter(e=>{const h=new Date(e.time).getHours();return h>=22||h<6}).length;
+ const night=fish.filter(e=>{const h=D17.hour(e);return h>=22||h<6}).length;
  const species=new Map();
- for(const e of fish)species.set(e.species,(species.get(e.species)||0)+1);
+ for(const e of fish)species.set(D17.species(e.species),(species.get(D17.species(e.species))||0)+1);
  const success=m.n?Math.round(100*m.wins/m.n)+'%':'—';
  const rate=(t,n)=>t>=HOUR?num(n):'—';
  return (m.excluded?('<p role="alert">' + T("Пропущено сессий с ошибками:") + ' ')+m.excluded+'</p>':'')+
@@ -8528,9 +8890,10 @@ function stats(){
 
 function best(){
  const counts=new Map(),items=[],winners=new Map()
- sessions.forEach(s=>analyse(s).fish.forEach(e=>{counts.set(e.species,(counts.get(e.species)||0)+1);if(e.weight>0)items.push({...e,s})}))
- const records=items.concat(past).sort((a,b)=>b.weight-a.weight)
- records.forEach(e=>{if(!winners.has(e.species))winners.set(e.species,e)})
+ sessions.forEach(s=>analyse(s).fish.forEach(e=>{e={...e,species:D17.species(e.species)};counts.set(e.species,(counts.get(e.species)||0)+1);if(e.weight>0)items.push({...e,s})}))
+ const manualRows=past.map(e=>({...e,species:D17.species(e.species),weight:D17.mass(e)}))
+ const records=items.concat(manualRows).sort((a,b)=>b.weight-a.weight||(a.time||Infinity)-(b.time||Infinity))
+ records.forEach(e=>{if(e.species!=='Другое'&&D17.better(e,winners.get(e.species)))winners.set(e.species,e)})
  recordList=records
  function trophy(e){
  let manual=!e.s,photo=manual&&/^data:image\/(jpeg|png|webp);base64,/i.test(e.photo),i=records.indexOf(e)
@@ -8538,7 +8901,7 @@ function best(){
  attrs:'data-do="'+(manual?'pastEdit':'view')+'" data-id="'+esc(manual?e.id:e.s.id)+'" tabindex="0"',
  send:btn('bestSend',app.ico('share')+T('Поделиться'),'send9',String(i))},true)
  }
- const ws=[...winners.values()],others=past.filter(e=>winners.get(e.species)!==e)
+ const ws=[...winners.values()],others=manualRows.filter(e=>winners.get(e.species)!==e)
  return '<h1 class="large-title">'+T('Трофеи')+'</h1>'+(ws.length?
  '<div class="sk-sum"><div><b>'+ws.length+'</b><span>'+FD_I18N.plural(ws.length,FD_I18N.forms.species)+'</span></div><div><b>'+(ws.length?num(ws[0].weight):'—')+'</b><span>'+T('лучший, кг')+'</span></div></div>'+
  '<div class="sk-grid">'+ws.map(trophy).join('')+'</div>':'<div class="footnote">'+T('Взвесьте рыбу при записи улова — самая тяжёлая каждого вида попадёт сюда автоматически.')+'</div>')+
@@ -8720,12 +9083,13 @@ function bite(s,i){
  '<div id="cp-other" hidden>'+field('other',('' + T("Укажите вид") + ''))+'</div>'+number('weight',('' + T("Вес, кг · необязательно") + ''))+'</div>'+
  field('note',('' + T("Заметка") + ''))+('<small>' + T("После улова или схода сделайте новый заброс. При пустой поклёвке таймер продолжится.") + '</small>'),('' + T("Записать") + ''),v=>{
  const kind=$('cp-fields').querySelector('[aria-pressed=true]').dataset.outcome;
- const entry={kind,time:at,rod:i,setup:x.setup,note:v.note.trim()};
+ const entry={kind,zone39:D17.zone(),time:at,rod:i,setup:x.setup,note:v.note.trim()};
  if(kind==='fish'){
   entry.species=v.species==='Другой вид'?v.other.trim():v.species;
   if(!entry.species)throw Error(('' + T("Введите вид рыбы") + ''));
   entry.weight=decimal(v.weight)||0;
  }
+if(entry.weight>150)throw Error(T('Вес — число от 0 до 150 кг, например 2,5'));
  s.events.push(entry);commit(s,false,entry.species);
  });
  $('cp-form').elements.species.onchange=e=>{$('cp-other').hidden=e.target.value!=='Другой вид';$('cp-preview').innerHTML=window.ART.carp(e.target.value)};
@@ -8743,11 +9107,25 @@ function feed(s){
 }
 function correct(s,i){
  const e=s.events[i];if(!e||e.kind!=='fish')return;
+const dt=new Date(e.time),prev=new Date(+dt-dt.getTimezoneOffset()*60000).toISOString().slice(0,16);
  form(('' + T("Исправить улов") + ''),field('species',('' + T("Вид рыбы") + ''),sp9(e.species),'required')+number('weight',('' + T("Вес, кг") + ''),e.weight||'')+field('note',('' + T("Заметка") + ''),e.note||'')+
- ('<small>' + T("Время и комплект текущего заброса сохраняются.") + '</small>'),('' + T("Сохранить") + ''),v=>{
+field('when',D17.L('Время поимки','Catch time','Час вилову'),prev,'type="datetime-local" required')+
+ '<button type="button" class="wide danger" id="remove39">'+D17.L('Удалить эту поимку','Delete this catch','Видалити цей улов')+'</button>',T('Сохранить'),v=>{
   if(!v.species.trim())throw Error(('' + T("Введите вид рыбы") + ''));
-  e.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim();e.weight=decimal(v.weight)||0;e.note=v.note.trim();commit(s,false,e.species,e);
+const weight=decimal(v.weight)||0
+ if(weight>150)throw Error(T('Вес — число от 0 до 150 кг, например 2,5'))
+ const next=clone(s),row=next.events[i]
+ if(v.when!==prev){row.time=new Date(v.when).getTime();row.zone39=D17.zone()}
+ row.species=known9.slice(0,-1).find(x=>T(x)===v.species.trim())||v.species.trim()
+ row.weight=weight;row.note=v.note.trim()
+ if(!valid(next))throw Error(T('Проверьте время, забросы и занятые комплекты.'))
+ commit(next,false,row.species,row)
  });
+ $('remove39').onclick=()=>app.confirmSheet(D17.L('Удалить эту поимку и поклёвку? Время окончания заброса сохранится.','Remove this catch and bite? The cast end time is kept.','Видалити цей улов і клювання? Час завершення закиду збережеться.'),T('Удалить'),()=>{
+ const next=clone(s)
+ next.events[i]={kind:'stop',time:e.time,rod:e.rod,setup:e.setup}
+ commit(next)
+ })
 }
 keys.forEach(k=>$(k).onclick=e=>{
  const b=e.target.closest('[data-do]');if(!b||busy)return;
@@ -8907,7 +9285,7 @@ svg.nat-sleep{transform:rotate(22deg)}
 .bite .bf-text{flex:1;min-width:0}
 .bite b,.bite small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bite b{font-size:15px;letter-spacing:-.3px}.bite small{font-size:12px;color:var(--text-2);margin-top:4px;font-weight:500}
-.bite .bf-val{font-size:20px;letter-spacing:-.6px;font-weight:800;color:var(--accent-text)}
+.bite .bf-val{font-size:17px;letter-spacing:-.6px;font-weight:800;color:var(--accent-text)}
 #bite-modal .sheet{max-width:620px}
 #bite-modal .sheet-body{padding-bottom:calc(22px + var(--sb))}
 #bite-modal .sheet-bar{padding-inline:16px}
@@ -8921,7 +9299,7 @@ svg.nat-sleep{transform:rotate(22deg)}
 #bite-modal .bf-hero svg{display:block;position:static;justify-self:center;width:100%;height:auto;max-width:170px;max-height:116px;margin:0;animation:none;filter:drop-shadow(0 5px 5px #0003)}
 #bite-modal .bf-hero>div{overflow-wrap:anywhere}
 @media(max-width:380px){#bite-modal .bf-hero{padding:14px;grid-template-columns:minmax(0,1fr) 31%;font-size:15px}}
-#bite-modal .bf-hero b{display:block;font:800 44px/1.2 var(--font-num);color:#ffdc95;margin:3px 0 10px}
+#bite-modal .bf-hero b{display:block;font:800 34px/1.2 var(--font-num);color:#ffdc95;margin:3px 0 10px}
 #bite-modal .bf-hero small{display:block;color:#dbefe8;font-size:13px;margin-top:8px}
 #bite-modal .bf-days,#bite-modal .bf-hours{display:flex;gap:5px;overflow-x:auto;padding:8px 0;scrollbar-width:none;overscroll-behavior-x:contain}
 #bite-modal .bf-days button{flex:1;min-width:42px;font-size:13px;padding:9px 3px;text-transform:capitalize}
@@ -9021,8 +9399,9 @@ function historyAt(p,isCarp,local,now){
   exposure.forEach((v,i)=>{if(v>0){bins[i].hours+=v;bins[i].visits++}})
   for(const f of m?m.fish:st.byTrip[s.id]||[]){
    if(!isCarp&&!same38(FD_APP.metrics.at(s,f.time)))continue
-   if(f.species!==target||!finite(f.time)||f.time<start||f.time>end)continue
+   if(D17.species(f.species)!==target||!finite(f.time)||f.time<start||f.time>end)continue
    const stop=m?m.spans.some(x=>x.rod===f.rod&&x.time<f.time&&x.time+x.ms===f.time):FD_APP.metrics.at(s,f.time)?.to===f.time||f.time===end
+if(m&&!stop)continue
    const j=Math.floor(local(Math.max(start,f.time-(stop?1:0))).h/4)
    if(exposure[j]>0)bins[j].count++
   }
@@ -9056,9 +9435,9 @@ function compute(){
   if(finite(rise)&&finite(set)&&rise<set)days.set(date,{date,rise:rise*1000,set:set*1000,rows:[],hist})
  }
  h.time.forEach((sec,i)=>{
-  const ts=sec*1000;if(ts+H<=now||i<3)return
+  const ts=sec*1000;if(ts+H<=now||i<3||sec-h.time[i-3]!==10800||h.time[i+1]-sec!==3600)return
   const {date,h:hr}=local(ts),g=days.get(date);if(!g)return
-  const v=[h.temperature_2m[i],h.pressure_msl[i],h.pressure_msl[i-3],h.wind_speed_10m[i],h.precipitation[i],h.cloud_cover[i]]
+  const v=[h.temperature_2m[i],h.pressure_msl[i],h.pressure_msl[i-3],h.wind_speed_10m[i],h.precipitation[i+1],h.cloud_cover[i]]
   if(!v.every(finite))return
   const [temp,pressure,prev,wind,rain,cloud]=v
   const row={ts,hr,temp,pressure,dp:pressure-prev,wind,rain,cloud,rise:g.rise,set:g.set}
@@ -9069,7 +9448,7 @@ function compute(){
 }
 const retry=L('Нет свежего прогноза. Проверьте сеть и обновите.','No fresh forecast. Check your connection and refresh.','Немає свіжого прогнозу. Перевірте мережу й оновіть.')
 const wait=L('Загружаю…','Loading…','Завантажую…')
-const peak=L('Пик','Peak','Пік')
+const peak=L('Пик индекса','Index peak','Пік індексу')
 const root37=$('home37')
 let mode37=null,reset37=0,gesture37=null
 function open37(){
@@ -9135,7 +9514,7 @@ function home37(today,info){
  }
  const finish=clock(data.timezone)(rows[right].ts+H).h
  const range=timeLabel(rows[left].hr)+'–'+timeLabel(finish)
- const summary=error|| (loading?wait:L('Лучшее время','Best time','Найкращий час')+' '+range)
+ const summary=error|| (loading?wait:L('Пик индекса','Index peak','Пік індексу')+' '+range)
  // Use actual elapsed hours so missing weather observations leave a gap.
  const slot=r=>Math.round((r.ts-rows[0].ts)/H)
  const count=slot(rows[rows.length-1])+1
@@ -9150,7 +9529,7 @@ function home37(today,info){
  plot.innerHTML='<span class="bars37">'+rows.map((r,i)=>'<i class="'+(i>=left&&i<=right?'peak37':'')+'" style="'+col(r)+';height:'+r.value+'%" data-ts="'+r.ts+'"></i>').join('')+'</span><span class="times37">'+ticks.map(r=>'<span style="'+col(r)+'" data-ts="'+r.ts+'">'+(full?timeLabel(r.hr):timeLabel(r.hr).slice(0,2))+'</span>').join('')+'</span>'
  const bars=plot.firstElementChild
  function show(i){
-  score.textContent=(rows[i]||best).value+'%'
+  score.textContent=(rows[i]||best).value+'/100'
   hint.textContent=rows[i]?timeLabel(rows[i].hr)+' · '+T(fish()):summary
   for(const tick of plot.lastElementChild.children)tick.classList.toggle('lit35',rows[i]?+tick.dataset.ts===rows[i].ts:+tick.dataset.ts>=rows[left].ts&&+tick.dataset.ts<=rows[right].ts)
   bars.classList.toggle('drag37',!!rows[i])
@@ -9205,7 +9584,7 @@ function paint(align=false){
  try{groups=compute()}catch{data=null;error=retry}
  const today=groups.find(g=>g.today),best=today?.best,name=place?.name||''
  const info=loading?wait:error||(!place?pick:best?peak+' '+timeLabel(best.hr)+' · '+name:L('Нет данных на сегодня','No data for today','Немає даних на сьогодні'))
- card.innerHTML=pic()+'<span class="bf-text"><b>'+label+' · '+esc(T(fish()))+'</b><small>'+esc(info)+'</small></span><span class="bf-val">'+(best?best.value+'%':'›')+'</span>'
+ card.innerHTML=pic()+'<span class="bf-text"><b>'+label+' · '+esc(T(fish()))+'</b><small>'+esc(info)+'</small></span><span class="bf-val">'+(best?best.value+'/100':'›')+'</span>'
  if(st.activeTab==='home')home37(today,info);
  if(!visible())return
  $('bf-refresh').disabled=loading
@@ -9225,9 +9604,9 @@ function paint(align=false){
  const personal=x.delta===null?L('Пока без поправки','No adjustment yet','Поки без поправки'):L('Личная поправка','Personal adjustment','Особиста поправка')+' '+signed(x.delta)
  const unit=L('м/с','m/s','м/с')
  out.innerHTML=(error?'<p>'+esc(error)+'</p>':'')+
- '<div class="bf-hero"><div><strong>'+esc(T(fish()))+' · '+timeLabel(x.hr)+'</strong><b>'+x.value+'%</b>'+date(x.ts)+' · '+peak+' '+timeLabel(g.best.hr)+' · '+g.best.value+'%<small>'+L('Индекс условий, не вероятность улова','Conditions index, not catch probability','Індекс умов, не ймовірність улову')+'</small></div>'+pic()+'</div>'+
+ '<div class="bf-hero"><div><strong>'+esc(T(fish()))+' · '+timeLabel(x.hr)+'</strong><b>'+x.value+'/100</b>'+date(x.ts)+' · '+peak+' '+timeLabel(g.best.hr)+' · '+g.best.value+'/100<small>'+L('Индекс условий, не вероятность улова','Conditions index, not catch probability','Індекс умов, не ймовірність улову')+'</small></div>'+pic()+'</div>'+
  '<div class="bf-days">'+groups.map(v=>'<button data-day="'+v.date+'" aria-pressed="'+(v===g)+'">'+fmt(v.rise,{weekday:'short'})+'<br>'+v.date.slice(-2)+'</button>').join('')+'</div>'+
- '<h3>'+L('По часам','Hourly','За годинами')+'</h3><div class="bf-hours">'+g.rows.map(v=>'<button data-hour="'+v.ts+'" aria-pressed="'+(v===x)+'"><b>'+v.value+'%</b><i style="height:'+v.value+'%"></i>'+timeLabel(v.hr)+'</button>').join('')+'</div>'+
+ '<h3>'+L('По часам','Hourly','За годинами')+'</h3><div class="bf-hours">'+g.rows.map(v=>'<button data-hour="'+v.ts+'" aria-pressed="'+(v===x)+'"><b>'+v.value+'/100</b><i style="height:'+v.value+'%"></i>'+timeLabel(v.hr)+'</button>').join('')+'</div>'+
  '<div class="bf-info">'+Math.round(x.temp)+' °C　'+x.wind.toFixed(1)+' '+unit+'　'+Math.round(x.pressure)+' '+T('гПа')+' ('+signed(+x.dp.toFixed(1))+' '+T('за 3 ч')+')<br>☀ '+tm(g.rise)+' – '+tm(g.set)+' · '+T('осадки')+' '+x.rain+' '+T('мм')+'</div>'+
  '<h3>'+L('Из чего складывается индекс','How the index adds up','Як формується індекс')+'</h3><p>'+L('База 45','Base 45','База 45')+' · '+tips.join(' · ')+'</p>'+
  '<strong>'+personal+'</strong><p>'+(place.gps?L('Для персонализации выберите свой водоём.','Choose a saved water for personalisation.','Для персоналізації виберіть свою водойму.'):L('Завершено выездов','Completed trips','Завершено виїздів')+' · '+g.hist.n+'<br>'+timeLabel(idx*4)+' – '+timeLabel((idx+1)*4)+' · '+b.count+' '+T('рыб')+' / '+b.hours.toFixed(1)+' '+metric)+'</p>'+
@@ -9257,7 +9636,7 @@ async function load(p){
   }
   if(!coords(p))throw Error()
   timer=setTimeout(()=>controller.abort(),12000)
-  const url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lon.toFixed(3)+'&hourly=temperature_2m,pressure_msl,wind_speed_10m,precipitation,cloud_cover&daily=sunrise,sunset&timezone=auto&wind_speed_unit=ms&timeformat=unixtime&past_days=1&forecast_days=7'
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lon.toFixed(3)+'&hourly=temperature_2m,pressure_msl,wind_speed_10m,precipitation,cloud_cover&daily=sunrise,sunset&timezone=auto&wind_speed_unit=ms&timeformat=unixtime&past_days=1&forecast_days=8'
   const response=await fetch(url,{signal:controller.signal})
   if(!response.ok)throw Error()
   const fresh=await response.json()
@@ -9361,7 +9740,7 @@ host.innerHTML='<section class="sheet tall"><div class="sheet-header"><div class
 document.body.append(host)
 const q=s=>host.querySelector(s),box=q('.sheet-body')
 let carp,rows,water,waters,year,monthNo,view,hidden,slide,format,revision=0,photos,spots=[],file,deck,owner,segments=[],opening=0
-const mode=()=>carp?T('Карпфишинг'):T('Спиннинг'),baitLabel=()=>carp?T('Насадка'):T('Приманка'),art=f=>carp?ART.carp(f.species):A.fishIcon(f.species),fishName=f=>A.speciesName(f.species)
+const mode=()=>carp?T('Карпфишинг'):T('Спиннинг'),baitLabel=()=>carp?T('Насадка'):T('Приманка'),art=f=>carp?ART.carp(f.species):A.fishIcon(f.species),fishName=f=>A.speciesName(D17.species(f.species))
 const bait=f=>carp?[f.setup?.bait,f.setup?.flavour,f.setup?.size&&f.setup.size+' '+T('мм')].map(norm).filter(Boolean).join(' · '):[norm(f.model)||T(f.lureType||''),f.model&&T(f.lureType||'')].filter(Boolean).join(' · ')
 const exact=f=>[bait(f)||none,!carp&&T(f.color||'')].filter(Boolean).join(' · ')
 function rank(list,get,id){
@@ -9375,7 +9754,7 @@ function aggregate(list){
  const catches=list.flatMap(r=>r.fish),w=catches.filter(f=>Number.isFinite(f.weight)&&f.weight>0),max=w.reduce((n,f)=>Math.max(n,f.weight),0),best=w.filter(f=>f.weight===max)
  const timed=list.filter(r=>!r.clockConflict&&r.end>r.t&&(r.net??1)>0),h=sum(timed,r=>(r.net??(r.end-r.t))/H),n=catches.length,leaders=rank(catches,bait),species=rank(catches,fishName),wins=list.filter(r=>r.fish.length).length
  const b=sum(list,r=>r.bites||0),eff=sum(list,r=>r.effort||0)
- return {list,catches,n,w,max,best,h,timed,per:h?sum(timed,r=>r.fish.length)/h:null,wins,b,eff,leaders,species,total:w.length?sum(w,f=>f.weight):null,missing:n-sum(leaders,x=>x.n),places:rank(list.flatMap(r=>r.parts38||[r]),r=>waters.get(r.water)?.name,r=>r.water)}
+ return {list,catches,n,w,max,best,h,timed,per:h>=1?sum(timed,r=>r.fish.length)/h:null,wins,b,eff,rodFish:sum(list,r=>sum(r.spans||[],x=>x.ms>0?x.fish:0)),leaders,species,total:w.length?sum(w,f=>f.weight):null,missing:n-sum(leaders,x=>x.n),places:rank(list.flatMap(r=>r.parts38||[r]),r=>waters.get(r.water)?.name,r=>r.water)}
 }
 let demo=false,usePic=false
 const example=L('Пример','Demo','Приклад')
@@ -9511,7 +9890,7 @@ function profile(m,w){
  let time=new Map(),pics=''
  for(let r of m.list){
  for(let f of r.fish)if(A.metrics.validClock(f,{startTime:r.t,endTime:r.end})&&f.time<=Date.now()){
- let t=Math.floor(new Date(f.time).getHours()/4)*4;time.set(t,(time.get(t)||0)+1)}
+ let t=Math.floor(D17.hour(f)/4)*4;time.set(t,(time.get(t)||0)+1)}
  for(let item of (r.secondary38?r.fish:[r,...r.fish]))for(let f of (item===r?r.src:item).photos||[]){
  if(/^data:image\/(jpeg|webp|png|jpg);base64,/i.test(f.thumb||f.full||'')){
  photos.push({f,t:r.t})
@@ -9549,7 +9928,7 @@ function insights(m){
  let items=m.list.flatMap(r=>r.fish.filter(f=>fishName(f)===sp.name&&A.metrics.validClock(f,{startTime:r.t,endTime:r.end})&&f.time<=Date.now()).map(f=>({f,r})))
  let set=[...new Set(items.map(x=>x.r))]
  if(items.length<10||set.length<5)continue
- let times=rank(items,x=>{let t=Math.floor(new Date(x.f.time).getHours()/6)*6;return t+':00–'+(t+6)+':00'})
+ let times=rank(items,x=>{let t=Math.floor(D17.hour(x.f)/6)*6;return t+':00–'+(t+6)+':00'})
  note(sp.name+' · '+L('Время поимки','Catch times','Час вилову'),winner(times)+' · '+pct(times[0].n,items.length),times[0].n+' / '+items.length+' · '+T('Число рыб, не частота'),set)
  }
  let byWater=rank(m.timed.flatMap(r=>r.parts38||[r]),r=>waters.get(r.water)?.name,r=>r.water).map(g=>({...g,a:aggregate(g.items)})).filter(g=>g.n>=5&&g.a.h>=10).sort((a,b)=>b.a.per-a.a.per)
@@ -9572,7 +9951,8 @@ function yearly(m){
  if(yr(r.t)>year)continue
  for(let f of [...r.fish].sort((a,b)=>a.time-b.time)){
  if(!(f.weight>0))continue
- let k=key(f.species),v=prev.get(k)
+if(D17.species(f.species)==='Другое')continue
+ let k=key(D17.species(f.species)),v=prev.get(k)
  if(v&&f.weight>v&&yr(r.t)===year)newBests++
  prev.set(k,Math.max(v||0,f.weight))
  }}
@@ -9592,7 +9972,7 @@ function yearly(m){
  deck.push({name:fav,img:D17.waterArt(),lines:[[T('Водоём'),p.name],[visit,p.n],[catchN,a.n],[hours,a.timed.length?fmt(a.h):'—'],[success,pct(a.wins,p.n)],[top,winner(a.leaders)]]})
  }
  deck.push({name:gearLabel,img:carp?D17.carpGear():ART.EMPTY.combo(),lines:[[top,leader],[catchN,m.leaders[0]?.n??'—'],[L('На трофей','Big fish bait','На трофей'),trophyBaits],[L('Чаще в деле','Most used','Найчастіше'),winner(gear)],...(!carp?[[T('Цвет'),winner(colors)]]:[]),[count,newBests]]})
- if(carp)deck.push({name:T('Карпфишинг'),img:ART.carp('Карп'),lines:[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)],[T('Удилища в воде суммарно'),fmt(m.eff)+' '+T('ч')],[T('Рыб на удилище-час'),m.eff>=1?fmt(m.n/m.eff):'—'],...[10,15,20].map(v=>[T('Карп')+' '+v+'+ '+T('кг'),m.w.filter(f=>f.species==='Карп'&&f.weight>=v).length])]})
+ if(carp)deck.push({name:T('Карпфишинг'),img:ART.carp('Карп'),lines:[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)],[T('Удилища в воде суммарно'),fmt(m.eff)+' '+T('ч')],[T('Рыб на удилище-час'),m.eff>=1?fmt(m.rodFish/m.eff):'—'],...[10,15,20].map(v=>[T('Карп')+' '+v+'+ '+T('кг'),m.w.filter(f=>f.species==='Карп'&&f.weight>=v).length])]})
  if(previous.list.length)deck.push({name:(year-1)+' → '+year,img:main,lines:[[visit,duo(m.list.length,previous.list.length)],[catchN,duo(m.n,previous.n)],[hours,duo(m.timed.length?fmt(m.h):'—',previous.timed.length?fmt(previous.h):'—')],[weight,duo(fmt(m.total),fmt(previous.total))],[rate,duo(fmt(m.per),fmt(previous.per))],[record,duo(fmt(m.max||null),fmt(previous.max||null))],...(period?[[L('До','Through','До'),day(Date.now())]]:[])]})
  if(format==='poster')deck=[{name:deck[0].name,img:main,lines:[...deck[0].lines,[T('Взвешено'),m.w.length+'/'+m.n],[count,newBests],...(!hidden?[[fav,winner(places)]]:[]),...(carp?[[T('Поклёвки'),m.b],[T('Реализация'),pct(m.n,m.b)]]:[])]}]
  slide=Math.min(slide,deck.length-1)
@@ -9858,7 +10238,7 @@ body:has(#picker36[open]) .sheet-body{touch-action:none}
 .head37{gap:5px}
 .head37 strong{font-size:clamp(15px,4.35vw,19px);letter-spacing:-.28px;display:block}
 .head37 small{display:block;color:var(--text-2);margin-top:3px;font-size:14px;line-height:1.3}
-#score37{color:var(--ink37);font-size:clamp(27px,8.5vw,39px);font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#score37{color:var(--ink37);font-size:clamp(20px,6.3vw,31px);font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 #plot37:not([hidden]){display:block;padding:12px 6px 0;margin-inline:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #plot37.short35{padding-inline:0}
 .bars37,.times37{display:grid;grid-template-columns:repeat(var(--hours35),minmax(0,1fr));justify-items:center}
